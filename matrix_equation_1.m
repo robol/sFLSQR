@@ -1,5 +1,5 @@
 %
-% Problem from Piccinini, Simoncini, ....
+% Problem from Piccinini, Simoncini, ...
 % 
 %  AXB' + CXD' = EF'
 
