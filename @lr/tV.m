@@ -1,0 +1,11 @@
+function X = tV(obj, rktrunc)
+%TRUNC Summary of this function goes here
+%   Detailed explanation goes here
+    [Qu, Ru] = qr(obj.U);
+    [Qv, Rv] = qr(obj.V);
+    [Utrunc, Strunc, Vtrunc] = svd(Ru*Rv');
+    Utrunc = Utrunc(:,1:rktrunc);
+    Strunc = Strunc(1:rktrunc,1:rktrunc);
+    Vtrunc = Vtrunc(:,1:rktrunc);
+    X = lr(Qu*Utrunc*Strunc, Qv*Vtrunc);
+end
