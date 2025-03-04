@@ -67,7 +67,6 @@ for i = 1 : maxit
     AZ = A(Z{i});
     SAZ(:, i) = S(AZ);
     y = [ SAZ(:, 1:i) ; 0 * eye(i) ] \ [ Sb ; zeros(i,1) ];
-    norm(SAZ(:, 1:i)*y-Sb)
     %% CHECK SOLUTION
     x = lr([],[]);
     

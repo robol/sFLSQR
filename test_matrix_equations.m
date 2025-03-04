@@ -8,15 +8,15 @@ xex = reshape(xex, [size(A,2),size(B,2)]);
 close all
 ktrunc = 1;
 b = lr(E, F);
-s = 700;
+s = 1000;
 [S1, S2] = create_khatri_sketch(b, s);
 S = @(obj) apply_khatri_sketch(S1, S2, obj);
 maxit = 50;
 rktrunc = 20;
 truncV = @(obj) tV(obj, rktrunc);
 truncU = @(obj) tU(obj, rktrunc);
-nystrom_rank = 55;
-nystrom_oversampling = 5;
+nystrom_rank = 25;
+nystrom_oversampling = 15;
 tic
 [x, Z, y, Err_sFLSQR] = sFLSQR(L, LT, b, S, s, truncV, truncU, xex, 'maxit', ...
                         maxit, 'ktrunc', ktrunc, 'nystrom_solution', true, ...
