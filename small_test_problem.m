@@ -1,4 +1,4 @@
-m = 256;
+m = 100;
 [A, b, x] = PRblur(m);
 %E = eye(m^2);
 %Amat = zeros(m^2);
@@ -19,14 +19,11 @@ opth.DecompOut = 'on';
 % % standard LSQR
 nit = 200;
 [X_lsqr, info_lsqr] = IRhybrid_lsqr(A, bn, 1:nit, opth);
-
-
 %------------------
 % LR-FLSQR
 rktrunc = 30; % rktrunc = 80;
 k = 200; x0 = zeros(m^2,1); % eta=1.01; 
 [X_flsqr, Rnrm_flsqr, Enrm_flsqr, Zmatr, Vmatr, Umatr, Mmatr, Tmatr] = LR_FLSQR(A, bn, k, x0, rktrunc, rktrunc,x);
-
 %----------------------
 rktrunc = 40; % rktrunc = 80;
 maxit = 200; % eta=1.01; 

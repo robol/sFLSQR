@@ -1,5 +1,27 @@
-function [Z, y] = sFLSQR(A, AT, x0, b, S, tV, tU, maxit)
+function [x, Z, y, Err_sFLSQR] = sFLSQR(A, AT, b, S, s, tV, tU, xex, varargin)
 %SFLSQR 
+
+p = inputParser;
+
+addOptional(p, 'tol', 1e-6);
+addOptional(p, 'ktrunc', 1);
+addOptional(p, 'maxit', 200);
+addOptional(p, 'check_residual', true);
+addOptional(p, 'nystrom_solution', true);
+addOptional(p, 'nystrom_rank', 50);
+addOptional(p, 'nystrom_oversampling', 25);
+
+
+parse(p, varargin{:});
+
+nystrom_solution = p.Results.nystrom_solution;
+nystrom_rank = p.Results.nystrom_rank;
+nystrom_oversampling = p.Results.nystrom_oversampling;
+tol_stop = p.Results.tol;
+ktrunc = p.Results.ktrunc;
+maxit = p.Results.maxit;
+check_residual = p.Results.check_residual;
+
 
 V = cell(1, maxit);
 U = cell(1, maxit);
@@ -9,29 +31,72 @@ W = cell(1, maxit);
 H = zeros(maxit + 1, maxit);
 T = zeros(maxit, maxit);
 
-SAZ = zeros(size(S, 1), maxit);
+Err_sFLSQR = zeros(maxit, 1);
+SAZ = zeros(s, maxit); % s is the size of the sketching
+Sb = S(b);
 
 bnorm = norm(b);
 U{1} = b / bnorm;
 W{1} = tU(U{1});
 
+
+if nystrom_solution
+    ZX = {}; YZ = {}; % sol = ZX (YZX)+ YZ
+    ATb = AT(b);
+    X = randn(size(ATb.V, 1), nystrom_rank);
+    Y = randn(size(ATb.U, 1), nystrom_rank + nystrom_oversampling);
+end
+
 for i = 1 : maxit
     ATW = AT(W{i});
 
-    % Reorthogonalization
-    for j = 1 : i - 1
-        T(j,i) = V{j}' * ATW;
+    %% FIRST PARTIAL ORTHOGONALIZATION
+    for j = max(1, i-ktrunc) : i-1
+        T(j,i) = dot(V{j}, ATW);
         ATW = ATW - V{j} * T(j,i);
     end
     T(i,i) = norm(ATW);
     V{i} = ATW / T(i,i);
     Z{i} = tV(V{i});
+    if nystrom_solution
+        %[ZX{i}, YZ{i}] = nystorm_contraction(Z{i}, X, Y); %scrivere nystrom_contrations
+        ZX{i} = Z{i}.U*(Z{i}.V'*X);
+        YZ{i} = (Y'*Z{i}.U)*Z{i}.V';
+    end
 
     AZ = A(Z{i});
-    SAZ(:, i) = S * AZ;
+    SAZ(:, i) = S(AZ);
+    y = [ SAZ(:, 1:i) ; 0 * eye(i) ] \ [ Sb ; zeros(i,1) ];
+    norm(SAZ(:, 1:i)*y-Sb)
+    %% CHECK SOLUTION
+    x = lr([],[]);
     
-    for j = 1 : i
-        H(j,i) = U{j}' * AZ;
+    if check_residual
+        if ~nystrom_solution
+            for ii = 1:i
+                x = x + Z{ii}*y(ii);
+            end
+            Err_sFLSQR(i) = norm(full(x)-xex)/norm(xex);
+        else
+            ZXtot = y(1)*ZX{1};
+            YZtot = y(1)*YZ{1};
+            for ii = 2:i
+                ZXtot = ZXtot + y(ii)*ZX{ii};
+                YZtot = YZtot + y(ii)*YZ{ii};
+            end
+            [Q,R] = qr(YZtot*X);
+            [Ur,Sr,Vr] = svd(R);
+            sr = diag(Sr);
+            idx = find(max(diag(sr)>1e-15));
+            Ur = Ur(:, 1:idx);
+            Sr = Sr(1:idx, 1:idx);
+            Vr = Vr(:, 1:idx);            
+            x = lr(((ZXtot*Vr)/Sr)*Ur', (Q'*YZtot)');
+            Err_sFLSQR(i) = norm(full(x)-xex)/norm(xex);
+        end
+    %% SECOND PARTIAL ORTHOGONALIZATION
+    for j = max(1, i - ktrunc + 1) : i
+        H(j,i) = dot(U{j}, AZ);
         AZ = AZ - U{j} * H(j,i);
     end
     H(i+1,i) = norm(AZ);
@@ -39,5 +104,5 @@ for i = 1 : maxit
     W{i+1} = tU(U{i+1});
 end
 
-end
 
+end
