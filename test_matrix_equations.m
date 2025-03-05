@@ -4,32 +4,36 @@ matrix_equation_1
 
 xex = (kron(A, B) + kron(C, D))\reshape(E*F', [size(E,1)*size(F,1),1]);
 xex = reshape(xex, [size(A,2),size(B,2)]);
-%% a
+%% Test algorithms
 close all
 ktrunc = 1;
 b = lr(E, F);
-s = 1000;
+s = 1500;
 [S1, S2] = create_khatri_sketch(b, s);
 S = @(obj) apply_khatri_sketch(S1, S2, obj);
 maxit = 50;
-rktrunc = 20;
+rktrunc = 30;
 truncV = @(obj) tV(obj, rktrunc);
 truncU = @(obj) tU(obj, rktrunc);
-nystrom_rank = 25;
+nystrom_rank = 20;
 nystrom_oversampling = 15;
 tic
 [x, Z, y, Err_sFLSQR] = sFLSQR(L, LT, b, S, s, truncV, truncU, xex, 'maxit', ...
                         maxit, 'ktrunc', ktrunc, 'nystrom_solution', true, ...
                         'nystrom_rank', nystrom_rank, ...
                         'nystrom_oversampling', nystrom_oversampling);
+t_nys = toc
 figure
 plot(Err_sFLSQR)
+title('Nystrom recovery')
+tic
 [x, Z, y, Err_sFLSQR] = sFLSQR(L, LT, b, S, s, truncV, truncU, xex, 'maxit', ...
                         maxit, 'ktrunc', ktrunc, 'nystrom_solution', false, ...
                         'nystrom_rank', nystrom_rank, ...
                         'nystrom_oversampling', nystrom_oversampling);
-toc
+t_cla = toc
 figure
 plot(Err_sFLSQR)
+title('Classic recovery')
 
 %Da capire perché il residuo sketchato non è decrescente
