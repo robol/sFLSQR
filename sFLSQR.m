@@ -1,4 +1,4 @@
-function [x, Z, y, Err_sFLSQR] = sFLSQR(A, AT, b, S, s, tV, tU, xex, varargin)
+function [x, Z, y, Err_sFLSQR, Res_sFLSQR] = sFLSQR(A, AT, b, S, s, tV, tU, xex, varargin)
 %SFLSQR 
 
 p = inputParser;
@@ -10,6 +10,7 @@ addOptional(p, 'check_residual', true);
 addOptional(p, 'nystrom_solution', true);
 addOptional(p, 'nystrom_rank', 50);
 addOptional(p, 'nystrom_oversampling', 25);
+addOptional(p, 'normal_equations', false);
 
 
 parse(p, varargin{:});
@@ -21,6 +22,7 @@ tol_stop = p.Results.tol;
 ktrunc = p.Results.ktrunc;
 maxit = p.Results.maxit;
 check_residual = p.Results.check_residual;
+normal_equations = p.Results.normal_equations;
 
 
 V = cell(1, maxit);
@@ -32,8 +34,14 @@ H = zeros(maxit + 1, maxit);
 T = zeros(maxit, maxit);
 
 Err_sFLSQR = zeros(maxit, 1);
+Res_sFLSQR = zeros(maxit, 1);
 SAZ = zeros(s, maxit); % s is the size of the sketching
-Sb = S(b);
+
+if normal_equations
+    Sb = S(AT(b));
+else
+    Sb = S(b);
+end
 
 bnorm = norm(b);
 U{1} = b / bnorm;
@@ -65,8 +73,14 @@ for i = 1 : maxit
     end
 
     AZ = A(Z{i});
-    SAZ(:, i) = S(AZ);
+    if normal_equations
+        SAZ(:, i) = S(AT(AZ));
+    else
+        SAZ(:, i) = S(AZ);
+    end
+        
     y = [ SAZ(:, 1:i) ; 0 * eye(i) ] \ [ Sb ; zeros(i,1) ];
+    % fprintf('res = %e\n', norm(SAZ(:, 1:i) * y - Sb));
     %% CHECK SOLUTION
     x = lr([],[]);
     
@@ -93,6 +107,9 @@ for i = 1 : maxit
             x = lr(((ZXtot*Vr)/Sr)*Ur', (Q'*YZtot)');
             Err_sFLSQR(i) = norm(full(x)-xex)/norm(xex);
         end
+
+        Res_sFLSQR(i) = norm(A(x) - b);
+    end
     %% SECOND PARTIAL ORTHOGONALIZATION
     for j = max(1, i - ktrunc + 1) : i
         H(j,i) = dot(U{j}, AZ);
