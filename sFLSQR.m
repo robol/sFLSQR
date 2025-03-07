@@ -60,7 +60,7 @@ for i = 1 : maxit
 
     %% FIRST PARTIAL ORTHOGONALIZATION
     for j = max(1, i-ktrunc) : i-1
-        T(j,i) = dot(V{j}, ATW);
+        T(j,i) = dot(V{j}, ATW); % Z{j} instead of V{j}? way cheaper
         ATW = ATW - V{j} * T(j,i);
     end
     T(i,i) = norm(ATW);
@@ -88,6 +88,8 @@ for i = 1 : maxit
         if ~nystrom_solution
             for ii = 1:i
                 x = x + Z{ii}*y(ii);
+                % need truncation but probably leads to numerical
+                % cancellation
             end
             Err_sFLSQR(i) = norm(full(x)-xex)/norm(xex);
         else
@@ -112,7 +114,7 @@ for i = 1 : maxit
     end
     %% SECOND PARTIAL ORTHOGONALIZATION
     for j = max(1, i - ktrunc + 1) : i
-        H(j,i) = dot(U{j}, AZ);
+        H(j,i) = dot(U{j}, AZ); % W{j} instead of U{j}? way cheaper
         AZ = AZ - U{j} * H(j,i);
     end
     H(i+1,i) = norm(AZ);

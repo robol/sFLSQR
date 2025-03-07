@@ -21,8 +21,8 @@ maxit = 40;
 rktrunc = 30;
 truncV = @(obj) tV(obj, rktrunc);
 truncU = @(obj) tU(obj, rktrunc);
-nystrom_rank = 20;
-nystrom_oversampling = 15;
+nystrom_rank = 15;
+nystrom_oversampling = 5;
 tic
 [x, Z, y, Err_sFLSQR, Res_sFLSQR] = sFLSQR(L, LT, b, S, s, truncV, truncU, xex, 'maxit', ...
                         maxit, 'ktrunc', ktrunc, 'nystrom_solution', true, ...
