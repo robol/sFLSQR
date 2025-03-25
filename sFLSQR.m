@@ -1,4 +1,4 @@
-function [x, Z, y, Err_sFLSQR, Res_sFLSQR] = sFLSQR(A, AT, b, S, s, tV, tU, xex, varargin)
+function [x, Z, y, Err_sFLSQR, Res_sFLSQR] = sFLSQR(A, b, S, s, tV, tU, xex, varargin)
 %SFLSQR 
 
 p = inputParser;
@@ -12,7 +12,6 @@ addOptional(p, 'nystrom_rank', 50);
 addOptional(p, 'nystrom_oversampling', 25);
 addOptional(p, 'normal_equations', false);
 
-
 parse(p, varargin{:});
 
 nystrom_solution = p.Results.nystrom_solution;
@@ -23,7 +22,6 @@ ktrunc = p.Results.ktrunc;
 maxit = p.Results.maxit;
 check_residual = p.Results.check_residual;
 normal_equations = p.Results.normal_equations;
-
 
 V = cell(1, maxit);
 U = cell(1, maxit);
@@ -38,7 +36,7 @@ Res_sFLSQR = zeros(maxit, 1);
 SAZ = zeros(s, maxit); % s is the size of the sketching
 
 if normal_equations
-    Sb = S(AT(b));
+    Sb = S(A(b, 'transp'));
 else
     Sb = S(b);
 end
@@ -50,13 +48,14 @@ W{1} = tU(U{1});
 
 if nystrom_solution
     ZX = {}; YZ = {}; % sol = ZX (YZX)+ YZ
-    ATb = AT(b);
+    ATb = A(b, 'transp');
     X = randn(size(ATb.V, 1), nystrom_rank);
     Y = randn(size(ATb.U, 1), nystrom_rank + nystrom_oversampling);
 end
 
 for i = 1 : maxit
-    ATW = AT(W{i});
+    % ATW = AT(W{i});
+    ATW = A(W{i}, 'transp');
 
     %% FIRST PARTIAL ORTHOGONALIZATION
     for j = max(1, i-ktrunc) : i-1
@@ -72,9 +71,10 @@ for i = 1 : maxit
         YZ{i} = (Y'*Z{i}.U)*Z{i}.V';
     end
 
-    AZ = A(Z{i});
+    % AZ = A(Z{i});
+    AZ= A(Z{i}, 'notransp');
     if normal_equations
-        SAZ(:, i) = S(AT(AZ));
+        SAZ(:, i) = S(A(AZ, 'transp'));
     else
         SAZ(:, i) = S(AZ);
     end
@@ -91,7 +91,7 @@ for i = 1 : maxit
                 % need truncation but probably leads to numerical
                 % cancellation
             end
-            Err_sFLSQR(i) = norm(full(x)-xex)/norm(xex);
+            Err_sFLSQR(i) = norm(full(x)-xex, 'fro')/norm(xex, 'fro');
         else
             ZXtot = y(1)*ZX{1};
             YZtot = y(1)*YZ{1};
@@ -110,7 +110,7 @@ for i = 1 : maxit
             Err_sFLSQR(i) = norm(full(x)-xex)/norm(xex);
         end
 
-        Res_sFLSQR(i) = norm(A(x) - b);
+        Res_sFLSQR(i) = norm(A(x, 'notransp') - b);
     end
     %% SECOND PARTIAL ORTHOGONALIZATION
     for j = max(1, i - ktrunc + 1) : i
