@@ -57,11 +57,11 @@ opth.x_true = x;
 opth.DecompOut = 'on';
 
 % standard LSQR
-nit = 100;
+nit = 150;
 [X_lsqr, info_lsqr] = IRhybrid_lsqr(A, bn, 1:nit, opth);
 
 %% Solution with the sFLSQR
-rktrunc = 30;
+rktrunc = 60;
 s = 2 * nit + 1;
 truncV = @(obj) tV(obj, rktrunc);
 truncU = @(obj) obj; % @(obj) tU(obj, rktrunc);
@@ -70,13 +70,19 @@ x0 = lr(zeros(n, 0), zeros(n, 0));
 S = @(obj) apply_khatri_sketch(S1, S2, obj);
 
 [x_sFLSQR, ~, ~, Err_sFLSQR, Res_sFLSQR] = ...
-    sFLSQR(@(x,t) A_wrapper(x,t,A,n), b, S, s, truncV, truncU, X, ...
-    'normal_equations', true, 'nystrom_solution', false);
+    sFLSQR(@(x,t) A_wrapper(x,t,A,n), bn, S, s, truncV, truncU, X, ...
+    'normal_equations', true, 'nystrom_solution', false, 'maxit', nit);
+
+[x_sFLSQR_memo_free, ~, ~, Err_sFLSQR_memo_free, Res_sFLSQR_memo_free] = ...
+    sFLSQR(@(x,t) A_wrapper(x,t,A,n), bn, S, s, truncV, truncU, X, ...
+    'normal_equations', true, 'nystrom_solution', false, 'maxit', nit, ...
+    'memory_free', true);
+
 
 % LR-FLSQR 
 % rktrunc = 30; % rktrunc = 80;
-k = 100; x0 = zeros(N,1); % eta=1.01; 
-[X_flsqr, Rnrm_flsqr, Enrm_flsqr, Zmatr, Vmatr, Umatr, Mmatr, Tmatr] = LR_FLSQR(A, b, k, x0, rktrunc, rktrunc,x);
+k = nit; x0 = zeros(N,1); % eta=1.01; 
+[X_flsqr, Rnrm_flsqr, Enrm_flsqr, Zmatr, Vmatr, Umatr, Mmatr, Tmatr] = LR_FLSQR(A, bn, k, x0, rktrunc, rktrunc,x);
 % 
 % % sLR-FLSQR
 % rktrunc = 20; % rktrunc = 80;
@@ -87,8 +93,9 @@ k = 100; x0 = zeros(N,1); % eta=1.01;
 figure, semilogy(info_lsqr.Enrm)
 hold on
 semilogy(Err_sFLSQR)
+semilogy(Err_sFLSQR_memo_free)
 semilogy(Enrm_flsqr)
-legend('LSQR', 'sLR-FLSQR', 'LR-FLSQR')
+legend('LSQR', 'sLR-FLSQR', 'sLR-FLSQR-MEMO-FREE', 'LR-FLSQR')
  
 % % X_lsqr_end = reshape(info_lsqr.BestReg.X, n, n);
 X_lsqr_end = reshape(X_lsqr(:,end), n, n);
@@ -107,6 +114,7 @@ figure, imshow(X_lsqr_end, []); title('LSQR');
 % figure, imshow(X_fnnr5_end, []);
 % figure, imshow(X_fnnr5_cut, []);
 figure, imshow(full(x_sFLSQR), []); title('sLR-FLSQR');
+figure, imshow(full(x_sFLSQR_memo_free), []); title('sLR-FLSQR-MEMO-FREE');
 B = reshape(bdisp, n, n);
 % B_cut = B(105:105+63,124:124+63);
 % B_cut = imresize(B_cut, 4, 'nearest');

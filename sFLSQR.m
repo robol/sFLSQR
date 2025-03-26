@@ -5,12 +5,13 @@ p = inputParser;
 
 addOptional(p, 'tol', 1e-6);
 addOptional(p, 'ktrunc', 1);
-addOptional(p, 'maxit', 200);
+addOptional(p, 'maxit', 100);
 addOptional(p, 'check_residual', true);
 addOptional(p, 'nystrom_solution', true);
 addOptional(p, 'nystrom_rank', 50);
 addOptional(p, 'nystrom_oversampling', 25);
 addOptional(p, 'normal_equations', false);
+addOptional(p, 'memory_free', false);
 
 parse(p, varargin{:});
 
@@ -22,6 +23,7 @@ ktrunc = p.Results.ktrunc;
 maxit = p.Results.maxit;
 check_residual = p.Results.check_residual;
 normal_equations = p.Results.normal_equations;
+memory_free = p.Results.memory_free;
 
 V = cell(1, maxit);
 U = cell(1, maxit);
@@ -58,13 +60,25 @@ for i = 1 : maxit
     ATW = A(W{i}, 'transp');
 
     %% FIRST PARTIAL ORTHOGONALIZATION
-    for j = max(1, i-ktrunc) : i-1
-        T(j,i) = dot(V{j}, ATW); % Z{j} instead of V{j}? way cheaper
-        ATW = ATW - V{j} * T(j,i);
+    if ~memory_free
+        for j = max(1, i-ktrunc) : i-1
+            T(j,i) = dot(V{j}, ATW); % Z{j} instead of V{j}? way cheaper
+            ATW = ATW - V{j} * T(j,i);
+        end
+        T(i,i) = norm(ATW);
+        V{i} = ATW / T(i,i);
+        Z{i} = tV(V{i});
     end
-    T(i,i) = norm(ATW);
-    V{i} = ATW / T(i,i);
-    Z{i} = tV(V{i});
+    if memory_free
+        for j = max(1, i-ktrunc) : i-1
+            T(j,i) = dot(Z{j}, ATW); 
+            ATW = ATW - Z{j} * T(j,i);
+        end
+        Z{i} = tV(ATW);
+        T(i,i) = norm(Z{i});
+        Z{i} = Z{i} / T(i,i);
+    end
+    
     if nystrom_solution
         %[ZX{i}, YZ{i}] = nystorm_contraction(Z{i}, X, Y); %scrivere nystrom_contrations
         ZX{i} = Z{i}.U*(Z{i}.V'*X);
@@ -77,8 +91,7 @@ for i = 1 : maxit
         SAZ(:, i) = S(A(AZ, 'transp'));
     else
         SAZ(:, i) = S(AZ);
-    end
-        
+    end     
     y = [ SAZ(:, 1:i) ; 0 * eye(i) ] \ [ Sb ; zeros(i,1) ];
     % fprintf('res = %e\n', norm(SAZ(:, 1:i) * y - Sb));
     %% CHECK SOLUTION
@@ -113,13 +126,25 @@ for i = 1 : maxit
         Res_sFLSQR(i) = norm(A(x, 'notransp') - b);
     end
     %% SECOND PARTIAL ORTHOGONALIZATION
-    for j = max(1, i - ktrunc + 1) : i
-        H(j,i) = dot(U{j}, AZ); % W{j} instead of U{j}? way cheaper
-        AZ = AZ - U{j} * H(j,i);
+    if ~memory_free
+        for j = max(1, i - ktrunc + 1) : i
+            H(j,i) = dot(U{j}, AZ); % W{j} instead of U{j}? way cheaper
+            AZ = AZ - U{j} * H(j,i);
+        end
+        H(i+1,i) = norm(AZ);
+        U{i+1} = AZ / H(i+1,i);
+        W{i+1} = tU(U{i+1});
     end
-    H(i+1,i) = norm(AZ);
-    U{i+1} = AZ / H(i+1,i);
-    W{i+1} = tU(U{i+1});
+    if memory_free
+        for j = max(1, i - ktrunc + 1) : i
+            H(j,i) = dot(W{j}, AZ); 
+            AZ = AZ - W{j} * H(j,i);
+        end
+        W{i+1} = tU(AZ);
+        H(i+1,i) = norm(W{i+1});
+        W{i+1} = W{i+1} / H(i+1,i);
+    end
+
 end
 
 
