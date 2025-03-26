@@ -99,7 +99,7 @@ for i = 1 : maxit
                 ZXtot = ZXtot + y(ii)*ZX{ii};
                 YZtot = YZtot + y(ii)*YZ{ii};
             end
-            [Q,R] = qr(YZtot*X);
+            [Q,R] = qr(YZtot*X, 0);
             [Ur,Sr,Vr] = svd(R);
             sr = diag(Sr);
             idx = find(sr/sr(1)>1e-15,1,'last');
@@ -107,7 +107,7 @@ for i = 1 : maxit
             Sr = Sr(1:idx, 1:idx);
             Vr = Vr(:, 1:idx);            
             x = lr(((ZXtot*Vr)/Sr)*Ur', (Q'*YZtot)');
-            Err_sFLSQR(i) = norm(full(x)-xex)/norm(xex);
+            Err_sFLSQR(i) =norm(full(x)-xex, 'fro')/norm(xex, 'fro');
         end
 
         Res_sFLSQR(i) = norm(A(x, 'notransp') - b);
