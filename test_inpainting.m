@@ -73,7 +73,7 @@ S = @(obj) apply_khatri_sketch(S1, S2, obj);
     sFLSQR(@(x,t) A_wrapper(x,t,A,n), bn, S, s, truncV, truncU, X, ...
     'normal_equations', true, 'nystrom_solution', false, 'maxit', nit);
 
-[x_sFLSQR_memo_free, ~, ~, Err_sFLSQR_memo_free, Res_sFLSQR_memo_free] = ...
+[x_sFLSQR_memory_free, ~, ~, Err_sFLSQR_memory_free, Res_sFLSQR_memory_free] = ...
     sFLSQR(@(x,t) A_wrapper(x,t,A,n), bn, S, s, truncV, truncU, X, ...
     'normal_equations', true, 'nystrom_solution', false, 'maxit', nit, ...
     'memory_free', true);
@@ -93,9 +93,9 @@ k = nit; x0 = zeros(N,1); % eta=1.01;
 figure, semilogy(info_lsqr.Enrm)
 hold on
 semilogy(Err_sFLSQR)
-semilogy(Err_sFLSQR_memo_free)
+semilogy(Err_sFLSQR_memory_free)
 semilogy(Enrm_flsqr)
-legend('LSQR', 'sLR-FLSQR', 'sLR-FLSQR-MEMO-FREE', 'LR-FLSQR')
+legend('LSQR', 'sLR-FLSQR', 'sLR-FLSQR-MEMORY-FREE', 'LR-FLSQR')
  
 % % X_lsqr_end = reshape(info_lsqr.BestReg.X, n, n);
 X_lsqr_end = reshape(X_lsqr(:,end), n, n);
@@ -114,7 +114,7 @@ figure, imshow(X_lsqr_end, []); title('LSQR');
 % figure, imshow(X_fnnr5_end, []);
 % figure, imshow(X_fnnr5_cut, []);
 figure, imshow(full(x_sFLSQR), []); title('sLR-FLSQR');
-figure, imshow(full(x_sFLSQR_memo_free), []); title('sLR-FLSQR-MEMO-FREE');
+figure, imshow(full(x_sFLSQR_memory_free), []); title('sLR-FLSQR-MEMORY-FREE');
 B = reshape(bdisp, n, n);
 % B_cut = B(105:105+63,124:124+63);
 % B_cut = imresize(B_cut, 4, 'nearest');
