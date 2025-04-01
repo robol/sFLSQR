@@ -1,4 +1,4 @@
-function [x, Z, y, Err_sFLSQR, Res_sFLSQR] = sFLSQR(A, b, S, s, tV, tU, xex, varargin)
+function [x, Z, y, Err_sFLSQR, Res_sFLSQR, sRes_sFLSQR] = sFLSQR(A, b, S, s, tV, tU, xex, varargin)
 %SFLSQR 
 
 p = inputParser;
@@ -93,7 +93,8 @@ for i = 1 : maxit
         SAZ(:, i) = S(AZ);
     end     
     y = [ SAZ(:, 1:i) ; 0 * eye(i) ] \ [ Sb ; zeros(i,1) ];
-    % fprintf('res = %e\n', norm(SAZ(:, 1:i) * y - Sb));
+    sRes_sFLSQR(i) = norm(SAZ(:, 1:i) * y - Sb)/norm(Sb);
+    %fprintf('res = %e\n', sRes_sFLSQR(i));
     %% CHECK SOLUTION
     x = lr([],[]);
     
@@ -123,12 +124,13 @@ for i = 1 : maxit
             Err_sFLSQR(i) =norm(full(x)-xex, 'fro')/norm(xex, 'fro');
         end
 
-        Res_sFLSQR(i) = norm(A(x, 'notransp') - b);
+        Res_sFLSQR(i) = norm(A(x, 'notransp') - b)/norm(b);
+        %norm(A(A(x, 'notransp') - b,'transp'))/norm(b)
     end
     %% SECOND PARTIAL ORTHOGONALIZATION
     if ~memory_free
         for j = max(1, i - ktrunc + 1) : i
-            H(j,i) = dot(U{j}, AZ); % W{j} instead of U{j}? way cheaper
+            H(j,i) = dot(U{j}, AZ); 
             AZ = AZ - U{j} * H(j,i);
         end
         H(i+1,i) = norm(AZ);
