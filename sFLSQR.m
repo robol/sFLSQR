@@ -96,7 +96,11 @@ for i = 1 : maxit
     sRes_sFLSQR(i) = norm(SAZ(:, 1:i) * y - Sb)/norm(Sb);
     %fprintf('res = %e\n', sRes_sFLSQR(i));
     %% CHECK SOLUTION
-    x = lr([],[]);
+    if isa(b, 'lr')
+        x = lr([],[]);
+    else
+        x = 0;
+    end
     
     if check_residual
         if ~nystrom_solution
