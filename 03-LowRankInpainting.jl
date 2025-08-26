@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v0.20.13
+# v0.20.8
 
 using Markdown
 using InteractiveUtils
@@ -280,14 +280,13 @@ Can we fix this?
 
 # ╔═╡ 63879d54-ce32-46a7-b2d1-b6f8ffc63eb7
 md"""
-## Structured sketchings in a smart way
+## Adaptive sketchings in a smart way
 
-We now consider the use of Khatri-Rao sketchings, which can be applied more efficiently. However, there is a major issue in the fact that, if 
-``v = v_1 \otimes v_2``, there is no particular reason why applying the operator to it would preserve the structure. Note that sometimes this happens, but we prefer to avoid making this strong assumption here. 
-
-Hence, we go back to the idea of sketching a vector $v$ in two steps:
+We now consider the use of adaptive sketchings, and try to find a way to
+apply them more effectively. We now revert a bit our point of view, and follow
+this idea:
  * First, we apply the transpose operator ``v_t = A^T v``.
- * Then, we use the structure sketching ``S v_t``, assuming that the rows of ``S`` are Kronecker products (which can be applied more efficiently). 
+ * Then, we use the structure sketching ``S v_t``, assuming that the rows of ``S`` can be applied efficiently.
 
 At first sight, this poses the problem of one additional evaluation of ``A^T``, because we need to apply it to the vector obtained just after the application of ``A``. However, working with the relations of LSQR, we can recover it a low cost from the orthogonalization relations that we had, without increasing the number of matvecs. See the code for the details :)
 """
@@ -295,22 +294,11 @@ At first sight, this poses the problem of one additional evaluation of ``A^T``, 
 # ╔═╡ 04ce873b-67f5-40fc-bd2a-7df5272e906b
 begin
 	nsketch_implicit = 2 * maxiter + 1
- 	# S_kron_rows = zeros(sz_x[1], nsketch_implicit)
-	# S_kron_cols = zeros(sz_x[2], nsketch_implicit)
-	# for i = 1 : size(S_kron_rows, 2)
-	# 	S_kron_rows[:, i] = randn(sz_x[1])
-	# 	S_kron_cols[:, i] = randn(sz_x[2])
-	# end
 
-	# S_kron_op_implicit = x -> [ 
-	# 	(S_kron_rows[:,i]' * reshape(x, sz_x)) * S_kron_cols[:, i] 
-	# 	  for i = 1 : size(S_kron_rows, 2) 
-	# ]
-
-	S_kron_op_implicit = randn(nsketch_implicit, prod(sz_x))
+	S_op_implicit = randn(nsketch_implicit, prod(sz_x))
 
 	x_sflsqr_kron_implicit, history_sflsqr_kron_implicit = 
-		sflsqr(A_inpaint, rhs_noise, S_kron_op_implicit,
+		sflsqr(A_inpaint, rhs_noise, S_op_implicit,
 			   project = true, 
 			   xtrunc = x -> low_rank_trunc(x, 512, 512, trank),
 			   maxiter = maxiter, log = true,
@@ -333,7 +321,7 @@ begin
 	err_sflsqr_kron_implicit =  plot!(1 : history_sflsqr_kron_implicit.iters, 
 		   history_sflsqr_kron_implicit.data[:err],
 		   title = "Error", 
-		   label = "SFLSQR-KRON-A-IMPL", 
+		   label = "SFLSQR-A-IMPL", 
 		   xlabel = "Iterations", 
 		   legend_position = :topright)
 	plot(rec_sflsqr_kron_implicit, err_sflsqr_kron_implicit, layout = (1, 2))
@@ -371,25 +359,13 @@ begin
 				  maxiter = maxiter);
 	end evals=1 samples=1
 
-	# SFLSQR KRON IMPLICIT
+	# SFLSQR-A IMPLICIT
 	time_sflsqr_lr_impl = @benchmark begin
 		local nsketch_impl = 2 * maxiter + 1
-	 	#    S_kron_rows = zeros(sz_x[1], nsketch_implicit)
-		# S_kron_cols = zeros(sz_x[2], nsketch_implicit)
-		# for i = 1 : size(S_kron_rows, 2)
-		# 	S_kron_rows[:, i] = randn(sz_x[1])
-		# 	S_kron_cols[:, i] = randn(sz_x[2])
-		# end
-	
-		# local S_kron_op_implicit = x -> [ 
-		# 	(S_kron_rows[:,i]' * reshape(x, sz_x)) * S_kron_cols[:, i] 
-		# 	  for i = 1 : size(S_kron_rows, 2) 
-		# ]
-		local S_kron_op_implicit = randn(nsketch_impl, prod(sz_x))
-		
+		local S_op_implicit = randn(nsketch_impl, prod(sz_x))
 	
 		local x_sflsqr_kron_impl, history_sflsqr_kron_impl = 
-			sflsqr(A_inpaint, rhs_noise, S_kron_op_implicit,
+			sflsqr(A_inpaint, rhs_noise, S_op_implicit,
 				    project = true, 
 					xtrunc = x -> low_rank_trunc(x, 512, 512, trank),
 					maxiter = maxiter);
@@ -442,7 +418,7 @@ TestImages = "~1.9.0"
 PLUTO_MANIFEST_TOML_CONTENTS = """
 # This file is machine-generated - editing it directly is not advised
 
-julia_version = "1.11.6"
+julia_version = "1.11.5"
 manifest_format = "2.0"
 project_hash = "09049fcfea80158a1d3f12e204dd4e0ed08d2b0b"
 
@@ -2457,7 +2433,6 @@ version = "1.9.2+0"
 
 # ╔═╡ Cell order:
 # ╠═745ab106-6eb4-11f0-2211-2f2723b8e088
-# ╠═562cb7b0-0bc7-4240-b5bd-c8ff0aea78d5
 # ╠═eb498f37-a7db-4f49-a42c-86ee435004f5
 # ╟─3ae6ce8a-2492-4099-bd7b-492309b36725
 # ╠═c156d075-eaa1-425a-8ee8-1e0491434d92
