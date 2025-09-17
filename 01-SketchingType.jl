@@ -23,9 +23,22 @@ end
 
 # ╔═╡ adc246cd-ed17-414c-8a2b-65c680f8f046
 begin
-	include("libs/regularization_tests.jl")
+	include("./libs/SketchyLS.jl")
+	include("test-cases/regularization_tests.jl")
 	Plots.default(titlefont = (10, "Palatino Roman"))
+	using .SketchyLS
 end;
+
+# ╔═╡ 727ded1a-1d8f-4d91-935f-5fd7785dbdb0
+md"""
+# General setup
+This notebook tests an artificial test case using variants of the LSQR method. In particular, we compare:
+ * Standard LSQR with full reorthogonalization (called FLSQR for simplicity); 
+ * FLSQR with a non-orthogonal basis and limited memory reorthogonalization; for this, we used sketching to recover the solution (labeled as SFLSQR); 
+ * Same as above, but sketching with ``SA^T`` in place of ``S``, where ``S`` is the sketching matrix used above (Gaussian). We expect this to work better whenever the noise level is large, because multiplying by ``A^T`` project the residual on a subspace orthogonal to the one containing the residual for the optimal solution.
+
+In this test case the timings are ignored: the focus is in understanding if sketching can still get to the same accuracy, dependening on the noise level in the problem.
+"""
 
 # ╔═╡ 780f7234-2815-4959-b64b-13186d70d0bf
 md"""
@@ -1258,6 +1271,7 @@ version = "1.8.1+0"
 # ╔═╡ Cell order:
 # ╠═7d63481c-6617-11f0-31b5-5f6200558dee
 # ╠═adc246cd-ed17-414c-8a2b-65c680f8f046
+# ╟─727ded1a-1d8f-4d91-935f-5fd7785dbdb0
 # ╟─780f7234-2815-4959-b64b-13186d70d0bf
 # ╠═e202090c-7954-4183-8056-f5ba13cc0f17
 # ╠═a460c2bb-1f9b-4383-96b7-ab2e5c63f98d

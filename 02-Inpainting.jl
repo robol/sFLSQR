@@ -21,9 +21,10 @@ using Images, TestImages,Revise,DSP,Plots,LinearAlgebra,IterativeSolvers,PlutoUI
 
 # ╔═╡ eb498f37-a7db-4f49-a42c-86ee435004f5
 begin
-	include("libs/operators.jl");
-	include("libs/regularization_tests.jl")
 	Plots.default(titlefont = (10, "Palatino Roman"))
+	include("test-cases/operators.jl")	
+	include("libs/SketchyLS.jl")
+	using .SketchyLS
 end;
 
 # ╔═╡ a0c0ceb5-e49a-44f1-95b9-337f5d4227a4
@@ -57,6 +58,7 @@ begin
 	local xx = exp.(-range(-2, 2, 2*k_psf + 1).^2)
 	PSF = xx * xx'
 	PSF = PSF / sum(PSF)
+	plot(colorview(Gray, PSF / maximum(PSF)), title = "PSF", axis = false)
 end
 
 # ╔═╡ 76dc8065-9a4c-4e8e-8aa9-b5024c2ab213
@@ -76,13 +78,15 @@ md"""
 To prepare the data for the inpainting operation, we remove a few rectangles in the image. The indices are chosen to make sure that the blurring "spreads" enough information to have some hope for recovery. Larger rectangles would require stronger blurring, and then the problem would become more difficult. 
 
 The blur-and-subsample operation can be comebined in a single call by ```blur_and_subsample``` defined in ```operators.jl```. 
+
+In principle, we may remove pixels at random location as well: that would be easier to handle, because blurring spreads the information of those pixel in the surrounding ones.
 """
 
 # ╔═╡ 2d85df76-3279-4746-91fa-253e917561dd
 begin
 	# To prepare for the inpainting, we subsample some of the indices -- in fact 
 	# setting them to zero in the image.
-	I1 = [ i + size(blurred_image, 1) * j for i = 50:150 for j = 400:410 ]
+	I1 = [ i + size(blurred_image, 1) * j for i = 50:150 for j = 400:408 ]
 	I2 = [ i + size(blurred_image, 1) * j for i = 300:305 for j = 10:100 ]
 	II = vcat(I1, I2)
 	bs = blur_and_subsample(PSF, II, image)
@@ -136,10 +140,10 @@ begin
 			)
 		end
 	end
-
+	
 	x_true = reshape(image, prod(sz_x))
 	rhs_noise = reshape(bs_noise, length(bs_noise))
-end
+end;
 
 # ╔═╡ a9ac5301-1c93-4ad4-9b3d-4b33e7aad45c
 md"""
@@ -148,7 +152,7 @@ We now run standard LSQR, with the parameters set above. Note that you may have 
 """
 
 # ╔═╡ 9fc5c9a1-2709-4f8c-b3b7-0834e38f6930
-x_lsqr, history_lsqr = flsqr(A_inpaint, rhs_noise, maxiter = maxiter, 
+x_lsqr, history_lsqr = SketchyLS.flsqr(A_inpaint, rhs_noise, maxiter = maxiter, 
 							 log = true, xex = x_true);
 
 # ╔═╡ 776bdbfa-a969-44b1-bf68-6b2f4173b503
@@ -156,20 +160,66 @@ begin
 	rec_lsqr = plot(colorview(Gray, reshape(x_lsqr, sz_x)), 
 					axis = false, title = "LSQR Recovered image")
 	err_lsqr = plot(1 : history_lsqr.iters, history_lsqr.data[:err],
-				   title = "Error", label = "FLSQR", xlabel = "Iterations")
-	plot(rec_lsqr, err_lsqr, layout = (1, 2))
+				   title = "Error", label = "LSQR", xlabel = "Iterations")
+	res_lsqr = plot(1 : history_lsqr.iters, history_lsqr.data[:resnorm],
+				   title = "Residual", label = "LSQR", xlabel = "Iterations")
+	plot(rec_lsqr)
 end
+
+# ╔═╡ 4a475087-0419-433c-8359-0eae33ad384f
+begin
+	x_lsqr5 = SketchyLS.flsqr(A_inpaint, rhs_noise, maxiter = 5);
+	x_lsqr10 = SketchyLS.flsqr(A_inpaint, rhs_noise, maxiter = 10);
+	x_lsqr15 = SketchyLS.flsqr(A_inpaint, rhs_noise, maxiter = 15);
+end;
+
+# ╔═╡ 546f2103-7515-4c54-99f1-4217225f5ab9
+md"""
+# Semiconvergence of Krylov methods
+To get a feeling for the semi-convergence, we stop at ``5, 10,`` and ``15`` iterations; we see that the image recovery improves, but the noise starts to appear more and more as we proceed. 
+"""
+
+# ╔═╡ 1d11b72f-1756-4307-aa9a-8924c127c468
+begin
+	local p5 = plot(colorview(Gray, reshape(x_lsqr5, sz_x)), border = :none, axis = false, title = "5 iterations")
+	local p10 = plot(colorview(Gray, reshape(x_lsqr10, sz_x)), ylim = (0, 500), border = :none, axis = false, title = "10 iterations")
+	local p15 = plot(colorview(Gray, reshape(x_lsqr15, sz_x)), ylim = (0, 500), border = :none, axis = false, title = "15 iterations")
+	plot(p5, p10, p15; layout = (1, 3), fmt = :png)
+end
+
+# ╔═╡ a8439d8e-8a74-4ec5-b481-63541663d90d
+md"""
+This behavior is reflected by the error and residual plots; the residual goes down (as predicted by the theory of LSQR, that minimizes it), but the error starts to increase after a few steps. 
+"""
+
+# ╔═╡ 542fb17c-6e7e-41be-b469-b45dc31b3151
+plot(err_lsqr, res_lsqr, layout = (1, 2), fmt = :png)
 
 # ╔═╡ 03c168fe-1d93-4cf7-8e49-3df1b8560156
 md"""
 ## Sketched LSQR (Gaussian)
-We now run the sketchved version of LSQR, with Gaussian sketching.
+We now run the sketchved version of LSQR, with Gaussian sketching. The idea is simple:
+ * We perform partial reorthogonalization, that is cheaper but yields a non-orthogonal basis for the Krylov subspaces(s); 
+ * We solve the related minimization problem by sketching the basis with a Gaussian sketch.
+
+Sketching yields a quasi-optimal solution, up to a small factor. The quasi-optimality constant of the sketched solution ``x_s`` is usually 
+bounded by
+
+``
+  \displaystyle
+  \|A x_s - b \|_2 \leq C \|A x - b\|_2, \qquad 
+  C = \frac{1 + \epsilon}{1 - \epsilon},
+``
+
+where ``x, x_s`` are force to belong to a specific subspace, ``x`` is the optimal solution, and ``\epsilon`` is coming from the ``\epsilon``-embedding property.
+
+Clearly, for problems with small noise where the expected residual is small, this 
+is not an issues; however, when the noise-level is large this could lead to solutions that are much less optimal from the best ones. This is clearly visible in the next examples.
 """
 
 # ╔═╡ c74b254b-0a4a-4234-9277-9687bbe6f56c
 begin
-	S_g = randn(2 * maxiter + 1, prod(sz_b))
-	x_sg, history_sg = sflsqr(A_inpaint, rhs_noise, S_g,
+	x_sg, history_sg = SketchyLS.sflsqr(A_inpaint, rhs_noise, :countsketch,
 							  maxiter = maxiter, log = true,
 							  xex = x_true);
 end;
@@ -184,10 +234,17 @@ begin
 	plot(rec_sg, err_sg, layout = (1, 2))
 end
 
+# ╔═╡ cf5bcc42-323b-42c6-9055-2180dad8c92b
+begin
+	plot(1 : history_lsqr.iters, history_lsqr.data[:resnorm], label = "FLSQR")
+	res_sg = plot!(1 : history_sg.iters, history_sg.data[:resnorm], label = "SFLSQR", title = "Residual", xlabel = "Iterations")
+	plot(res_sg, err_sg, layout = (1, 2), fmt = :png)
+end
+
 # ╔═╡ 2c77760b-8fe7-420c-bffd-0fcadd545748
 md"""
 ## A-Sketching
-We now run sketching by applying the **normal equation** style sketching.
+We now try to fight the problem seens in the previous example by sketching with ``SA^T``. This makes the method essentially equivalent to a sketched version of LSMR. The residual now behaves much more nicely, and the error is also similar to the one of the "true" LSQR. 
 """
 
 # ╔═╡ bae81456-62b8-4053-aaf5-a0c4a7e3b57c
@@ -197,7 +254,7 @@ begin
 		S_ag[i, :] = A_inpaint(randn(prod(sz_x)), "notransp")
 	end
 	
-	x_sag, history_sag = sflsqr(A_inpaint, rhs_noise, S_ag,
+	x_sag, history_sag = SketchyLS.sflsqr(A_inpaint, rhs_noise, S_ag,
 								maxiter = maxiter, log = true,
 								xex = x_true)
 end;
@@ -211,6 +268,14 @@ begin
 	err_sag = plot!(1 : history_sag.iters, history_sag.data[:err],
 				   title = "Errors", label = "SFLSQR-A", xlabel = "Iterations")
 	plot(rec_sag, err_sag, layout = (1, 2))
+end
+
+# ╔═╡ 3fd36c5c-5adf-4e44-8b55-80ee239412ca
+begin
+	plot(1 : history_lsqr.iters, history_lsqr.data[:resnorm], label = "FLSQR")
+	plot!(1 : history_sg.iters, history_sg.data[:resnorm], label = "SFLSQR")
+	res_sag = plot!(1 : history_sag.iters, history_sag.data[:resnorm], label = "SFLSQR-A", title = "Residual", xlabel = "Iterations")
+	plot(res_sag, err_sag, layout = (1, 2), fmt = :png)
 end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
@@ -2257,11 +2322,18 @@ version = "1.9.2+0"
 # ╟─a9ac5301-1c93-4ad4-9b3d-4b33e7aad45c
 # ╠═9fc5c9a1-2709-4f8c-b3b7-0834e38f6930
 # ╠═776bdbfa-a969-44b1-bf68-6b2f4173b503
+# ╠═4a475087-0419-433c-8359-0eae33ad384f
+# ╟─546f2103-7515-4c54-99f1-4217225f5ab9
+# ╠═1d11b72f-1756-4307-aa9a-8924c127c468
+# ╟─a8439d8e-8a74-4ec5-b481-63541663d90d
+# ╠═542fb17c-6e7e-41be-b469-b45dc31b3151
 # ╟─03c168fe-1d93-4cf7-8e49-3df1b8560156
 # ╠═c74b254b-0a4a-4234-9277-9687bbe6f56c
 # ╠═6796809c-5326-45af-9da9-1c42214d8322
+# ╠═cf5bcc42-323b-42c6-9055-2180dad8c92b
 # ╟─2c77760b-8fe7-420c-bffd-0fcadd545748
 # ╠═bae81456-62b8-4053-aaf5-a0c4a7e3b57c
 # ╠═8cc439c2-5d45-48bc-bd8b-b4fc14c8db8f
+# ╠═3fd36c5c-5adf-4e44-8b55-80ee239412ca
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

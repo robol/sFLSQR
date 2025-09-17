@@ -2,9 +2,6 @@ using LinearAlgebra;
 using IterativeSolvers;
 using Plots;
 
-include("flsqr.jl");
-include("sketched_lsqr.jl");
-
 """
     create_example(n, ρ, η) -> (A, b, x)
 
@@ -58,12 +55,12 @@ function solve_and_plot(A, b, x, η; maxiter = 100, oversample = 2, xtrunc = x -
     n = length(x);
 	verbose = false;
 
-    # Test case 1: standard FLSQR
-    x_lsqr, history_lsqr = flsqr(A, b, maxiter = maxiter, tol = tol, log = true, xex = x);
+    # Test case 1: standard LSQR
+    x_lsqr, history_lsqr = SketchyLS.flsqr(A, b, maxiter = maxiter, tol = tol, log = true, xex = x);
 
     # Test case 2: Sketched FLSQR
     S = randn(oversample * maxiter + 1, m)
-	x_sflsqr, history_sflsqr = sflsqr(A, b, S, maxiter = maxiter, tol = tol, verbose = verbose, log = true, xex = x, 
+	x_sflsqr, history_sflsqr = SketchyLS.sflsqr(A, b, S, maxiter = maxiter, tol = tol, verbose = verbose, log = true, xex = x, 
         xtrunc = xtrunc, btrunc = btrunc)
 
     # Test case 3: Sketched FLSQR with adaptive sketching
@@ -82,7 +79,7 @@ function solve_and_plot(A, b, x, η; maxiter = 100, oversample = 2, xtrunc = x -
     # S3 = F.Q[:, 1:size(S2, 1)]'
 
 	local verbose = false
-	x_sflsqr2, history_sflsqr2 = sflsqr(A, b, S2, maxiter = maxiter, tol = tol, verbose = verbose, log = true, xex = x,
+	x_sflsqr2, history_sflsqr2 = SketchyLS.sflsqr(A, b, S2, maxiter = maxiter, tol = tol, verbose = verbose, log = true, xex = x,
         xtrunc = xtrunc, btrunc = btrunc)
 
     # x_sflsqr3, history_sflsqr3 = sflsqr(A, b, S3, maxiter = maxiter, tol = tol, verbose = verbose, log = true, xex = x,

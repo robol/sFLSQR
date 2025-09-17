@@ -2,10 +2,72 @@ using LinearAlgebra;
 using DSP;
 using Images;
 
+function blur_in(PSF::Matrix{Float64}, A::Matrix)
+    mA, nA = size(A)
+    mP, nP = size(PSF)
+
+    ((nP % 2 == 1) && (mP % 2 == 1)) || error("This function only support odd-size PSF")
+
+    PSF_w = Int((nP - 1) / 2)
+    PSF_h = Int((mP - 1) / 2)
+
+    # Output 
+    B = zeros(mA - 2 * PSF_h, nA - 2 * PSF_w)
+
+    # Compute convolution
+    for j = PSF_w + 1 : nA - PSF_w
+        for i = PSF_h + 1 : mA - PSF_h
+            x = 0.0
+            for s = 1 : nP
+                for k = 1 : mP
+                    x += A[i - PSF_w + k - 1, j - PSF_h + s - 1] * PSF[k, s]
+                end
+            end
+            B[i - PSF_w, j - PSF_h] = x
+        end
+    end
+
+    return B
+end
+
+function blur_out(PSF::AbstractArray, A::Matrix)
+    mA, nA = size(A)
+    mP, nP = size(PSF)
+
+    ((nP % 2 == 1) && (mP % 2 == 1)) || error("This function only support odd-size PSF")
+
+    PSF_w = Int((nP - 1) / 2)
+    PSF_h = Int((mP - 1) / 2)
+
+    # Output 
+    B = zeros(mA + 2 * PSF_h, nA + 2 * PSF_w)
+
+    # Compute convolution
+    for j = 1 - PSF_w : nA + PSF_w
+        for i = 1 - PSF_h : mA + PSF_h
+            x = 0.0
+            for s = 1 : nP
+                for k = 1 : mP
+                    row = i - PSF_w + k - 1
+                    col = j - PSF_h + s - 1
+                    if row >= 1 && row <= mA && col >= 1 && col <= nA
+                        x += A[row, col] * PSF[k, s]
+                    end
+                end
+            end
+            B[i + PSF_w, j + PSF_h] = x
+        end
+    end
+
+    return B
+end
+
 function blur(PSF::AbstractArray, A::Matrix)
     if ndims(A) != 2
         error("Unsuppored color image")
     end
+
+    return blur_in(PSF, A)
 
     mf = size(A, 1) + size(PSF, 1)
     nf = size(A, 2) + size(PSF, 2)
@@ -30,7 +92,9 @@ end
 
 function blur_and_subsample_T(PSF::Matrix, II::Array{Int}, B::Matrix)
     B[II] .= 0.0 # If we remove the entries above we should extend with zero, but since they are always there, 
-                # we can just enforce the zero pattern here.
+                 # we can just enforce the zero pattern here.
+
+    return blur_out(PSF[end:-1:1, end:-1:1], B)
 
     offset_m = size(PSF, 1) - 1;
     offset_n = size(PSF, 2) - 1;                

@@ -155,3 +155,5 @@ function flsqr(A, b; maxiter=1000, tol=1e-6, xtrunc = x -> x, btrunc = b -> b, v
         return x
     end
 end
+
+export flsqr

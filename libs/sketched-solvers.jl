@@ -1,6 +1,19 @@
 using IterativeSolvers
 using LinearAlgebra
 
+"""
+    sflqr(A, b, S; kwargs) -> x, [history]
+
+    Solve the least squares problem min ||Ax - b||_2 using the sketched FLSQR method.
+
+# Parameters:
+
+- A : matrix
+    The matrix A in the least squares problem.
+
+- b : vector
+    The right-hand side vector in the least squares problem.
+"""
 function sflsqr(A::Matrix, b, S; maxiter=1000, tol=1e-6, xtrunc = x -> x, btrunc = b -> b, verbose = false, log = false, xex = nothing)
     function handle(v, tflag)
         if tflag == "transp"
@@ -14,14 +27,8 @@ function sflsqr(A::Matrix, b, S; maxiter=1000, tol=1e-6, xtrunc = x -> x, btrunc
     end
 
     return sflsqr(handle, b, S; maxiter=maxiter, tol=tol, xtrunc = xtrunc, btrunc = btrunc, 
-        verbose = verbose, log = log, xex = xex)
+       verbose = verbose, log = log, xex = xex)
 end
-
-# function prepareSketch(S::Symbol, maxiter)
-#     if S == :gaussian
-#         M = randn(2 * maxiter + 1, n)
-#         return x -> 
-# end
 
 """
     sflqr(A, b, S; kwargs) -> x, [history]
@@ -36,8 +43,9 @@ end
 - b : vector
     The right-hand side vector in the least squares problem.
 
-- S : matrix
-    The sketching matrix.
+- S : sketching
+    The sketching matrix, or a function implementing the sketching operation. Can optonally be 
+    oen of :countsketch, :gaussian, :rademacher to generate a random sketching matrix.
 
 - k : int
     The number of iterations to perform.
@@ -57,17 +65,9 @@ end
     Convergence history, only returned if log is true.
 """
 function sflsqr(A, b, S; project = false, maxiter=1000, tol=1e-6, korth = 2, xtrunc = x -> x, btrunc = b -> b, verbose = false, log = false, xex = nothing)
-    # m, n = size(A)
     m = length(b)
 
-
-    if S isa AbstractArray
-        Sop(x) = S * x
-    else
-        Sop = S
-    end
-        
-    # Step 2: Initialize variables
+    # Initialize variables
     W = zeros(m, maxiter)
     res = zeros(maxiter)
     trueres = zeros(maxiter)
@@ -79,7 +79,14 @@ function sflsqr(A, b, S; project = false, maxiter=1000, tol=1e-6, korth = 2, xtr
     z = A(W[:, 1], "transp")
     n = length(z)
 
-    # Step 1: Compute the sketch of b
+    # Generate the sketching operator
+    if project
+        Sop = generateSketch(S, 2 * maxiter + 1, n)
+    else
+        Sop = generateSketch(S, 2 * maxiter + 1, m)
+    end
+
+    # Step 1: Compute the sketch of b, or of A^T b if we are in the projected case
     if project
         nrm_b = norm(b)
         sb = Sop(z) * nrm_b
@@ -110,11 +117,6 @@ function sflsqr(A, b, S; project = false, maxiter=1000, tol=1e-6, korth = 2, xtr
     # Step 3: Main loop of FLSQR algorithm
     for iter in 1 : maxiter
         if log; history.iters += 1; end
-
-        # Step 3a: Apply A' to the last vector in W
-        # if iter > 1
-        #     z = A(W[:, iter], "transp")
-        # end
 
         if log; history.mtvps+= 1; end
 
@@ -163,23 +165,7 @@ function sflsqr(A, b, S; project = false, maxiter=1000, tol=1e-6, korth = 2, xtr
         # Step 3f: Sketch the action of A
         if project
             sAZ[:, iter+1] = Sop(Atw[:, iter+1])
-            # Reconstruct A(w, "transp")
-            # Aw = H[iter+1,iter] * Atw[:, iter+1]
-            # for j in max(1, iter - korth) : iter
-            #     Aw += H[j,iter] * Atw[:, j]
-            # end
-            # sAZ[:, iter] = Sop(Aw)
         end
-
-        # if iter == 4 && project
-        #     println("Iteration $iter")
-        #     print(sAZ[1:6, 1:iter])
-        #     TEST = zeros(mS, iter)
-        #     for jj in 1 : iter
-        #         TEST[:, jj] = Sop(Atw[:, 1:iter+1] * H[1:iter+1, jj])
-        #     end
-        #     print(TEST[1:6, 1:iter])
-        # end
 
         # Step 3g: Compute the sketched least square solution at this iteration
         if project
@@ -229,3 +215,5 @@ function sflsqr(A, b, S; project = false, maxiter=1000, tol=1e-6, korth = 2, xtr
         return x
     end
 end
+
+export sflsqr

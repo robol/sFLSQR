@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v0.20.13
+# v0.20.8
 
 using Markdown
 using InteractiveUtils
@@ -19,13 +19,13 @@ begin
 end
 
 # ╔═╡ c6e0da7c-8a82-4c85-bd59-1e18daa710e1
-using Plots, Images, IterativeSolvers, LinearAlgebra, DSP
+using Plots, Images, IterativeSolvers, LinearAlgebra, DSP, BenchmarkTools;
 
 # ╔═╡ a340908b-b1a9-4f45-a2b9-7b8e31c64196
 begin
-	include("libs/flsqr.jl")
-	include("libs/sketched_lsqr.jl")
-	include("libs/operators.jl")
+	include("libs/SketchyLS.jl")
+	using .SketchyLS
+	include("test-cases/operators.jl")
 end;
 
 # ╔═╡ 73352db6-9c3b-412e-a8a4-e28d4c8c96eb
@@ -80,7 +80,9 @@ To define the problem, we:
 
 # ╔═╡ 954c59d4-0ee7-4079-a1f9-9ff3c5e020a4
 begin
-	noise_level = 0.05
+	noise_level = 0.15
+	maxiter = 15
+	trank = 50
 
 	local vol_geom = astra.create_vol_geom(256, 256)
 	local proj_geom = astra.create_proj_geom("parallel", 1.0, 384, 
@@ -123,35 +125,28 @@ end
 
 # ╔═╡ a598d143-9e42-4725-b72f-037066cb71d2
 begin
+	local rhs = reshape(sino_rhs, 		prod(sz_sino))
+	
 	# Attempt recovery
-	P_rec, P_rec_history = flsqr(A_astra, reshape(sino_rhs, prod(sz_sino)), maxiter = 30, xex = reshape(P, prod(sz_phantom)), log = true)
+	P_rec, P_rec_history = SketchyLS.flsqr(A_astra, rhs, 
+		maxiter = maxiter, xex = reshape(P, prod(sz_phantom)), 
+		log = true)
 	colorview(Gray, reshape(P_rec, sz_phantom))
 end
 
 # ╔═╡ 4c9267d5-ff5f-4893-9c6f-66c48a0f2053
 begin
-	local maxiter = 30
-	nsketch_implicit = 2 * maxiter + 1
-    S_kron_rows = zeros(sz_phantom[1], nsketch_implicit)
-	S_kron_cols = zeros(sz_phantom[2], nsketch_implicit)
-	for i = 1 : size(S_kron_rows, 2)
-		S_kron_rows[:, i] = randn(sz_phantom[1])
-		S_kron_cols[:, i] = randn(sz_phantom[2])
-	end
-
-	S_kron_op_implicit = x -> [ 
-		(S_kron_rows[:,i]' * reshape(x, sz_phantom)) * S_kron_cols[:, i] 
-		  for i = 1 : size(S_kron_rows, 2) 
-	]
-	P_rec_lr, P_rec_lr_history = sflsqr(
-		A_astra, reshape(sino_rhs, prod(sz_sino)), S_kron_op_implicit, 
+	local maxiter = 15
+	
+	P_rec_lr, P_rec_lr_history = SketchyLS.sflsqr(
+		A_astra, reshape(sino_rhs, prod(sz_sino)), 
+		:countsketch, 
 		project = true,
 		maxiter = maxiter,
-		xtrunc = x -> low_rank_trunc_rmz(x, sz_phantom[1], sz_phantom[2], 50),
+		xtrunc = x -> low_rank_trunc(x, sz_phantom[1], sz_phantom[2], 50),
 		xex = reshape(P, prod(sz_phantom)), log = true
 	)
-	
-end
+end;
 
 # ╔═╡ f2f260a3-2cd5-4cbc-9a48-abc6c0a5f48e
 begin
@@ -161,9 +156,48 @@ begin
 	plot(plot_lr_rec, plot_lr_hist, layout = (1, 2))
 end
 
+# ╔═╡ 3172b2a9-0d64-4171-b856-07a6864454a4
+md"""
+# Timings
+We now compare the time needed for these tests.
+"""
+
+# ╔═╡ 75a9ed71-0412-4f33-a399-c76c9381560c
+# Timings
+begin
+	# Standard LSQR
+	time_lsqr = @benchmark SketchyLS.flsqr(A_astra, 
+		reshape(sino_rhs, prod(sz_sino)), 
+		maxiter = maxiter
+	) evals=1 samples=1;
+
+	# LSQR With low-rank truncation 
+	time_flsqr_lr = @benchmark SketchyLS.flsqr(A_astra, 
+		reshape(sino_rhs, prod(sz_sino)),
+		xtrunc = x -> low_rank_trunc(x, 256, 256, trank),
+		maxiter = maxiter) evals=1 samples=1;
+
+	# LSQR With low-rank truncation, implicit sketching
+	time_sflsqr_lr = @benchmark SketchyLS.sflsqr(A_astra, 
+		reshape(sino_rhs, prod(sz_sino)), :countsketch, 
+		project = true, 
+		xtrunc = x -> low_rank_trunc_rmz(x, 256, 256, trank),
+		maxiter = maxiter) evals=1 samples=1;
+end;
+
+# ╔═╡ 84a429ff-17cf-4756-a5f3-01342ae1034e
+begin
+	local times = [ 
+		median(x.times) / 1e9 for x in (time_lsqr, time_flsqr_lr, time_sflsqr_lr)
+	]
+	bar([ "FLSQR", "FLSQR-LR", "SFLSQR-LR" ], 
+		times, label = "Time (s)", ylabel = "seconds", fmt = :png)
+end
+
 # ╔═╡ 00000000-0000-0000-0000-000000000001
 PLUTO_PROJECT_TOML_CONTENTS = """
 [deps]
+BenchmarkTools = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
 DSP = "717857b8-e6f2-59f4-9121-6e50c889abd2"
 Images = "916415d5-f1e6-5110-898d-aaa5f9f070e0"
 IterativeSolvers = "42fd0dbc-a981-5370-80f2-aaf504508153"
@@ -172,6 +206,7 @@ Plots = "91a5bcdd-55d7-5caf-9e0b-520d859cae80"
 PyCall = "438e738f-606a-5dbb-bf0a-cddfbfd45ab0"
 
 [compat]
+BenchmarkTools = "~1.6.0"
 DSP = "~0.8.4"
 Images = "~0.26.2"
 IterativeSolvers = "~0.9.4"
@@ -183,9 +218,9 @@ PyCall = "~1.96.4"
 PLUTO_MANIFEST_TOML_CONTENTS = """
 # This file is machine-generated - editing it directly is not advised
 
-julia_version = "1.11.6"
+julia_version = "1.11.5"
 manifest_format = "2.0"
-project_hash = "8201632ba6a5bfc19aa3aca5f14b923af6620453"
+project_hash = "5edbe8598032705bcdf2b87ac07a990c0338d28f"
 
 [[deps.AbstractFFTs]]
 deps = ["LinearAlgebra"]
@@ -276,6 +311,12 @@ version = "0.4.7"
 [[deps.Base64]]
 uuid = "2a0f44e3-6c83-55bd-87e4-b1978d98bd5f"
 version = "1.11.0"
+
+[[deps.BenchmarkTools]]
+deps = ["Compat", "JSON", "Logging", "Printf", "Profile", "Statistics", "UUIDs"]
+git-tree-sha1 = "e38fbc49a620f5d0b660d7f543db1009fe0f8336"
+uuid = "6e4b80f9-dd63-53aa-95a3-0cdb28fa8baf"
+version = "1.6.0"
 
 [[deps.Bessels]]
 git-tree-sha1 = "4435559dc39793d53a9e3d278e185e920b4619ef"
@@ -1404,6 +1445,10 @@ deps = ["Unicode"]
 uuid = "de0858da-6303-5e67-8744-51eddeeeb8d7"
 version = "1.11.0"
 
+[[deps.Profile]]
+uuid = "9abbd945-dff8-562f-b5e8-e1ebf5ef1b79"
+version = "1.11.0"
+
 [[deps.ProgressMeter]]
 deps = ["Distributed", "Printf"]
 git-tree-sha1 = "13c5103482a8ed1536a54c08d0e742ae3dca2d42"
@@ -1616,9 +1661,9 @@ version = "1.11.0"
 
 [[deps.SortingAlgorithms]]
 deps = ["DataStructures"]
-git-tree-sha1 = "64d974c2e6fdf07f8155b5b2ca2ffa9069b608d9"
+git-tree-sha1 = "66e0a8e672a0bdfca2c3f5937efb8538b9ddc085"
 uuid = "a2af1166-a08f-5f64-846c-94a0d3cef48c"
-version = "1.2.2"
+version = "1.2.1"
 
 [[deps.SparseArrays]]
 deps = ["Libdl", "LinearAlgebra", "Random", "Serialization", "SuiteSparse_jll"]
@@ -1698,9 +1743,9 @@ version = "1.7.1"
 
 [[deps.StatsBase]]
 deps = ["AliasTables", "DataAPI", "DataStructures", "LinearAlgebra", "LogExpFunctions", "Missings", "Printf", "Random", "SortingAlgorithms", "SparseArrays", "Statistics", "StatsAPI"]
-git-tree-sha1 = "2c962245732371acd51700dbb268af311bddd719"
+git-tree-sha1 = "b81c5035922cc89c2d9523afc6c54be512411466"
 uuid = "2913bbd2-ae8a-5f71-8c99-4fb6c76f3a91"
-version = "0.34.6"
+version = "0.34.5"
 
 [[deps.StyledStrings]]
 uuid = "f489334b-da3d-4c2e-b8f0-e476e12c162b"
@@ -2129,5 +2174,8 @@ version = "1.9.2+0"
 # ╠═a598d143-9e42-4725-b72f-037066cb71d2
 # ╠═4c9267d5-ff5f-4893-9c6f-66c48a0f2053
 # ╠═f2f260a3-2cd5-4cbc-9a48-abc6c0a5f48e
+# ╟─3172b2a9-0d64-4171-b856-07a6864454a4
+# ╠═75a9ed71-0412-4f33-a399-c76c9381560c
+# ╠═84a429ff-17cf-4756-a5f3-01342ae1034e
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002

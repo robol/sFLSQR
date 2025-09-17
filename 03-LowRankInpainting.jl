@@ -20,10 +20,10 @@ end
 using Images, TestImages,Revise,DSP,Plots,LinearAlgebra,IterativeSolvers,PlutoUI,BenchmarkTools,ProfileCanvas;
 
 # ╔═╡ eb498f37-a7db-4f49-a42c-86ee435004f5
-begin
-	include("libs/operators.jl");
-	include("libs/flsqr.jl")
-	include("libs/sketched_lsqr.jl")
+begin	
+	include("test-cases/operators.jl")	
+	include("libs/SketchyLS.jl")
+	using .SketchyLS
 	Plots.default(titlefont = (10, "Palatino Roman"))
 end;
 
@@ -57,6 +57,7 @@ begin
 	local xx = exp.(-range(-2, 2, 2*k_psf + 1).^2)
 	PSF = xx * xx'
 	PSF = PSF / sum(PSF)
+	plot(colorview(Gray, PSF / maximum(PSF)), title = "PSF", axis = false)
 end
 
 # ╔═╡ 76dc8065-9a4c-4e8e-8aa9-b5024c2ab213
@@ -82,7 +83,7 @@ The blur-and-subsample operation can be comebined in a single call by ```blur_an
 begin
 	# To prepare for the inpainting, we subsample some of the indices -- in fact 
 	# setting them to zero in the image.
-	I1 = [ i + size(blurred_image, 1) * j for i = 50:150 for j = 400:410 ]
+	I1 = [ i + size(blurred_image, 1) * j for i = 50:150 for j = 400:408 ]
 	I2 = [ i + size(blurred_image, 1) * j for i = 300:305 for j = 10:100 ]
 	II = vcat(I1, I2)
 	bs = blur_and_subsample(PSF, II, image)
@@ -151,7 +152,7 @@ We now run standard FLSQR, with the parameters set above. Note that you may have
 """
 
 # ╔═╡ 9fc5c9a1-2709-4f8c-b3b7-0834e38f6930
-x_lsqr, history_lsqr = flsqr(A_inpaint, rhs_noise, 
+x_lsqr, history_lsqr = SketchyLS.flsqr(A_inpaint, rhs_noise, 
 							 maxiter = maxiter, 
 							 log = true, xex = x_true);
 
@@ -175,7 +176,7 @@ Since we know that the image is well-approximated by a low-rank matrix, we can f
 """
 
 # ╔═╡ c74b254b-0a4a-4234-9277-9687bbe6f56c
-x_lsqr_lr, history_lsqr_lr = flsqr(A_inpaint, rhs_noise,
+x_lsqr_lr, history_lsqr_lr = SketchyLS.flsqr(A_inpaint, rhs_noise,
 								   xtrunc = x -> low_rank_trunc(x, 512, 512, trank),
 								   maxiter = maxiter, log = true,
 								   xex = x_true);
@@ -189,14 +190,32 @@ begin
 						history_lsqr_lr.data[:err],
 						title = "Error", 
 						label = "FLSQR-LR", 
-						xlabel = "Iterations")
+						xlabel = "Iterations",
+					   legend = :topright)
 	plot(rec_lsqr_lr, err_lsqr_lr, layout = (1, 2))
 end
+
+# ╔═╡ 7fb2e5ac-05fa-4fa9-8957-5e0a66eeb23b
+md"""
+To check the low-rank approximability of the image, we can plot ths singular values, and make sure that wth a few of them we can obtain an approximation within the accuracy expected for the problem at hand. 
+
+When available, we can use this information to select the truncation rank.
+"""
+
+# ╔═╡ b1885728-b067-498e-bdef-9427b4123e22
+begin
+	sing_values = svd(reshape(x_true, 512, 512)).S
+	plot(1 : 100, sing_values[1:100] ./ sing_values[1], yaxis = :log, title = "Cameraman singular values", xlabel = "j", ylabel = "σ_j / σ_1", label = 
+		 "σ_j / σ_1", fmt = :png)
+end
+
+# ╔═╡ f3566cdc-273c-429c-a91d-5f071b9f890f
+plot(err_lsqr_lr, legend = :bottomleft, fmt = :png)
 
 # ╔═╡ bfc67d83-ca42-449c-aa82-9aa50b4f7d64
 md"""
 ## Low-Rank Sketched FLSQR
-We now replicate the same example with sketching, instead of running the full FLSQR. Interestingly, it seems that the sketching here is not really as powerful as it was in the original case. The convergence behavior is far less regular than in standard LSQR. Why? We do not really know.
+We now replicate the same example with sketching, instead of running the full FLSQR. We seem to recover a good convergence behavior.
 """
 
 # ╔═╡ 65fbdac2-ed6a-4b36-9559-66265351e5e6
@@ -206,7 +225,7 @@ begin
 		S_ag[i, :] = A_inpaint(randn(prod(sz_x)), "notransp")
 	end
 
-	x_sflsqr_lr, history_sflsqr_lr = sflsqr(A_inpaint, rhs_noise, S_ag,
+	x_sflsqr_lr, history_sflsqr_lr = SketchyLS.sflsqr(A_inpaint, rhs_noise, S_ag,
 							xtrunc = x -> low_rank_trunc(x, 512, 512, trank),
 							maxiter = maxiter, log = true,
 							xex = x_true);
@@ -227,57 +246,6 @@ begin
 	plot(rec_sflsqr_lr, err_sflsqr_lr, layout = (1, 2))
 end
 
-# ╔═╡ 60faa0e5-0703-4615-be63-85b7179ff3a0
-md"""
-## Using structured sketchings
-
-To exploit the structure, in principle we can use Kronecker-structure sketching. These can be applied in ``\mathcal O(n)`` time for an ``n \times n`` matrix, even though right now we do not exploit this in the implementation. The first test is checking whether they are as powerful as the original ones. 
-
-For some reason, they are sometimes even better. I don't think there is enough evidence to say anything, and we do not have a clear idea why ... Anyhow, increasing the oversampling kind of fixes this, and since in this case sketching is much cheaper, it could be a nice idea.
-"""
-
-# ╔═╡ 16a83131-1ecc-4a4b-86e5-0937afe3268f
-begin
-    S_kron = zeros(2 * maxiter + 1, prod(sz_b))
-	for i = 1 : size(S_kron, 1)
-		S_kron[i, :] = A_inpaint(
-			kron(randn(sz_x[1]), randn(sz_x[2])), 
-			"notransp"
-		)
-	end
-	S_kron_op(x) = S_kron * x
-
-	x_sflsqr_kron, history_sflsqr_kron = sflsqr(A_inpaint, rhs_noise, S_kron_op,
-							xtrunc = x -> low_rank_trunc(x, 512, 512, trank),
-							maxiter = maxiter, log = true,
-							xex = x_true);
-end;
-
-# ╔═╡ ba517816-0dfc-448a-aa2a-8e97638c4357
-begin
-	rec_sflsqr_kron = plot(colorview(Gray, reshape(x_sflsqr_kron, sz_x)), 
-				  	axis = false, title = "SFLSQR-A-KRON Recovered image")
-	plot(1 : history_lsqr.iters, history_lsqr.data[:err], label = "FLSQR")
-	plot!(1 : history_lsqr_lr.iters, history_lsqr_lr.data[:err],
-				   title = "Error", label = "FLSQR-LR", xlabel = "Iterations")
-	plot!(1 : history_sflsqr_lr.iters, history_sflsqr_lr.data[:err],
-				   title = "Error", label = "SFLSQR-LR-A", xlabel = "Iterations")
-	err_sflsqr_kron = plot!(1 : history_sflsqr_kron.iters, 
-						   history_sflsqr_kron.data[:err],
-						   title = "Error", 
-						   label = "SFLSQR-KRON-A", 
-						   xlabel = "Iterations", 
-						   legend_position = :topright)
-	plot(rec_sflsqr_kron, err_sflsqr_kron, layout = (1, 2))
-end
-
-# ╔═╡ e4c384a2-fa86-4595-9a9b-5fef3c660e1e
-md"""
-An important remark is due: since we apply the operator to the sketching matrix, the **Kronecker structure in the Khatri-Rao product is lost**, and therefore there is no easily exploitable structure in this case. With the current implementation, this is bound to be more expensive than the standard FLSQR, unfortunately. 
-
-Can we fix this?
-"""
-
 # ╔═╡ 63879d54-ce32-46a7-b2d1-b6f8ffc63eb7
 md"""
 ## Adaptive sketchings in a smart way
@@ -293,12 +261,8 @@ At first sight, this poses the problem of one additional evaluation of ``A^T``, 
 
 # ╔═╡ 04ce873b-67f5-40fc-bd2a-7df5272e906b
 begin
-	nsketch_implicit = 2 * maxiter + 1
-
-	S_op_implicit = randn(nsketch_implicit, prod(sz_x))
-
-	x_sflsqr_kron_implicit, history_sflsqr_kron_implicit = 
-		sflsqr(A_inpaint, rhs_noise, S_op_implicit,
+	x_sflsqr_implicit, history_sflsqr_implicit = 
+		SketchyLS.sflsqr(A_inpaint, rhs_noise, :countsketch,
 			   project = true, 
 			   xtrunc = x -> low_rank_trunc(x, 512, 512, trank),
 			   maxiter = maxiter, log = true,
@@ -307,24 +271,36 @@ end;
 
 # ╔═╡ 0a5d39de-928f-470a-822f-0653fe846ec2
 begin
-	rec_sflsqr_kron_implicit = plot(
-		colorview(Gray, reshape(x_sflsqr_kron_implicit, sz_x)), 
-		axis = false, title = "SFLSQR-KRON-A-IMPL Recovered image")
+	rec_sflsqr_implicit = plot(
+		colorview(Gray, reshape(x_sflsqr_implicit, sz_x)), 
+		axis = false, title = "SFLSQR-A-IMPL Recovered image")
 	plot(1 : history_lsqr.iters, history_lsqr.data[:err], label = "FLSQR")
 	plot!(1 : history_lsqr_lr.iters, history_lsqr_lr.data[:err],
 				   title = "Error", label = "FLSQR-LR", xlabel = "Iterations")
 	plot!(1 : history_sflsqr_lr.iters, history_sflsqr_lr.data[:err],
 				   title = "Error", label = "SFLSQR-LR-A", xlabel = "Iterations")
-	plot!(1 : history_sflsqr_kron.iters, 
-		   history_sflsqr_kron.data[:err],
-		   label = "SFLSQR-KRON-A")
-	err_sflsqr_kron_implicit =  plot!(1 : history_sflsqr_kron_implicit.iters, 
-		   history_sflsqr_kron_implicit.data[:err],
+	err_sflsqr_implicit =  plot!(1 : history_sflsqr_implicit.iters, 
+		   history_sflsqr_implicit.data[:err],
 		   title = "Error", 
 		   label = "SFLSQR-A-IMPL", 
 		   xlabel = "Iterations", 
 		   legend_position = :topright)
-	plot(rec_sflsqr_kron_implicit, err_sflsqr_kron_implicit, layout = (1, 2))
+	plot(rec_sflsqr_implicit, err_sflsqr_implicit, layout = (1, 2), fmt = :png)
+end
+
+# ╔═╡ 8a4bef60-b1ac-4ad6-b0a5-875f2951906b
+begin
+	plot(1 : history_lsqr.iters, history_lsqr.data[:err], label = "FLSQR")
+		plot!(1 : history_lsqr_lr.iters, history_lsqr_lr.data[:err],
+					   title = "Error", label = "FLSQR-LR", xlabel = "Iterations")
+		plot!(1 : history_sflsqr_lr.iters, history_sflsqr_lr.data[:err],
+					   title = "Error", label = "SFLSQR-LR-A", xlabel = "Iterations")
+		plot!(1 : history_sflsqr_implicit.iters, 
+			   history_sflsqr_implicit.data[:err],
+			   title = "Error", 
+			   label = "SFLSQR-A-IMPL", 
+			   xlabel = "Iterations", 
+			   legend_position = :topright, fmt = :png)
 end
 
 # ╔═╡ 23ec73b7-9978-4212-9c2c-dbb88a575f79
@@ -337,37 +313,28 @@ How much do all these approaches cost? We now take timings of them to have a qui
 # ╔═╡ 6d6aaff6-442c-4beb-a8f0-2fdd92fcfbb1
 begin
 	# Standard LSQR
-	time_lsqr = @benchmark flsqr(A_inpaint, rhs_noise, maxiter = maxiter) evals=1 samples=1;
+	time_lsqr = @benchmark SketchyLS.flsqr(A_inpaint, rhs_noise, maxiter = maxiter) evals=1 samples=1;
 
 	# LSQR With low-rank truncation
-	time_flsqr_lr = @benchmark flsqr(A_inpaint, rhs_noise, 
+	time_flsqr_lr = @benchmark SketchyLS.flsqr(A_inpaint, rhs_noise, 
 				 xtrunc = x -> low_rank_trunc(x, 512, 512, trank),
 				 maxiter = maxiter) evals=1 samples=1;
 
 	# SFLSQR
 	time_sflsqr_lr = @benchmark begin
-		# Counting the sketching generation or not does quite some difference, 
-		# because we are applying the operator here ... without this the sketched 
-		# method is actually faster.
-		local S_ag = zeros(2 * maxiter + 1, prod(sz_b))
-		for i = 1 : size(S_ag, 1)
-			S_ag[i, :] = A_inpaint(randn(prod(sz_x)), "notransp")
-		end
-		S_ag_op = x -> S_ag * x
-		sflsqr(A_inpaint, rhs_noise, 
+		local S_ag = randn(2 * maxiter + 1, prod(sz_x))
+		S_ag_op = x -> S_ag * A_inpaint(x, "transp")
+		SketchyLS.sflsqr(A_inpaint, rhs_noise, 
 				  xtrunc = x -> low_rank_trunc(x, 512, 512, trank), S_ag_op, 
 				  maxiter = maxiter);
 	end evals=1 samples=1
 
 	# SFLSQR-A IMPLICIT
-	time_sflsqr_lr_impl = @benchmark begin
-		local nsketch_impl = 2 * maxiter + 1
-		local S_op_implicit = randn(nsketch_impl, prod(sz_x))
-	
+	time_sflsqr_lr_impl = @benchmark begin	
 		local x_sflsqr_kron_impl, history_sflsqr_kron_impl = 
-			sflsqr(A_inpaint, rhs_noise, S_op_implicit,
+			SketchyLS.sflsqr(A_inpaint, rhs_noise, :countsketch,
 				    project = true, 
-					xtrunc = x -> low_rank_trunc(x, 512, 512, trank),
+					xtrunc = x -> low_rank_trunc_rmz(x, 512, 512, trank),
 					maxiter = maxiter);
 	end evals=1 samples=1;
 end;
@@ -375,8 +342,20 @@ end;
 # ╔═╡ dcdd3095-11c9-4b3c-a9e6-df305c1665dc
 md"""
 We now compare the timings; we expect lsqr to be the fastest, as is does not have any low-rank truncation; however, we know that is far less reliable. On the other hand, there is hope that the sketched method does a little bit better, even though the operation count is similar (slightly higher) than standard LSQR. 
+"""
 
-The situation should change with a low-rank sketching implemented nicely.
+# ╔═╡ 0e9629bd-f2d6-4337-b9d5-1ea09ef26f4b
+begin
+	local times = [ 
+		median(x.times) / 1e9 for x in (time_lsqr, time_flsqr_lr, time_sflsqr_lr)
+	]
+	bar([ "FLSQR", "FLSQR-LR", "SFLSQR-LR" ], 
+		times, label = "Time (s)", ylabel = "seconds", fmt = :png)
+end
+
+# ╔═╡ a8c45b35-b9ca-40b3-a77d-522b93fab9e8
+md"""
+We now repeat the test by adding the implementation with "implicit" reconstruction of the sketching, avoiding the extra matvec with ``A^T``. This yields the fastest method among all. Note that this has been endowed with randomized low-rank approximation and countsketch.
 """
 
 # ╔═╡ 4064d0f9-1362-42cc-8426-1e17f69c495a
@@ -385,7 +364,7 @@ begin
 		median(x.times) / 1e9 for x in (time_lsqr, time_flsqr_lr, time_sflsqr_lr, time_sflsqr_lr_impl)
 	]
 	bar([ "FLSQR", "FLSQR-LR", "SFLSQR-LR", "SFLSQR-LR-IMPL" ], 
-		times, label = "Time (s)", ylabel = "seconds")
+		times, label = "Time (s)", ylabel = "seconds", fmt = :png)
 end
 
 # ╔═╡ 00000000-0000-0000-0000-000000000001
@@ -2456,19 +2435,21 @@ version = "1.9.2+0"
 # ╟─03c168fe-1d93-4cf7-8e49-3df1b8560156
 # ╠═c74b254b-0a4a-4234-9277-9687bbe6f56c
 # ╠═6796809c-5326-45af-9da9-1c42214d8322
+# ╟─7fb2e5ac-05fa-4fa9-8957-5e0a66eeb23b
+# ╠═b1885728-b067-498e-bdef-9427b4123e22
+# ╠═f3566cdc-273c-429c-a91d-5f071b9f890f
 # ╟─bfc67d83-ca42-449c-aa82-9aa50b4f7d64
 # ╠═65fbdac2-ed6a-4b36-9559-66265351e5e6
 # ╠═2130b559-7fd4-4e4a-a0d9-173f00abada1
-# ╟─60faa0e5-0703-4615-be63-85b7179ff3a0
-# ╠═16a83131-1ecc-4a4b-86e5-0937afe3268f
-# ╠═ba517816-0dfc-448a-aa2a-8e97638c4357
-# ╟─e4c384a2-fa86-4595-9a9b-5fef3c660e1e
 # ╟─63879d54-ce32-46a7-b2d1-b6f8ffc63eb7
 # ╠═04ce873b-67f5-40fc-bd2a-7df5272e906b
 # ╠═0a5d39de-928f-470a-822f-0653fe846ec2
+# ╠═8a4bef60-b1ac-4ad6-b0a5-875f2951906b
 # ╟─23ec73b7-9978-4212-9c2c-dbb88a575f79
 # ╠═6d6aaff6-442c-4beb-a8f0-2fdd92fcfbb1
 # ╟─dcdd3095-11c9-4b3c-a9e6-df305c1665dc
+# ╠═0e9629bd-f2d6-4337-b9d5-1ea09ef26f4b
+# ╟─a8c45b35-b9ca-40b3-a77d-522b93fab9e8
 # ╠═4064d0f9-1362-42cc-8426-1e17f69c495a
 # ╟─00000000-0000-0000-0000-000000000001
 # ╟─00000000-0000-0000-0000-000000000002
