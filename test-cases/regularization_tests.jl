@@ -48,7 +48,7 @@ function create_example(m, n, ρ, η; noise_type = :gaussian)
     return A, b, x_true
 end
 
-function solve_and_plot(A, b, x, η; maxiter = 100, oversample = 2, xtrunc = x -> x, btrunc = b -> b)
+function solve_and_plot(A, b, x, η; maxiter = 100, oversample = 2, xtrunc = x -> x, btrunc = b -> b, show_adapted = true)
     # maxiter = 100;
     tol = 1e-8;
     m = length(b);
@@ -94,32 +94,36 @@ function solve_and_plot(A, b, x, η; maxiter = 100, oversample = 2, xtrunc = x -
     ymin = min(minimum(history_sflsqr2.data[:err] / ratio), ymin)
 
     p1 = plot(1 : history_lsqr.iters, history_lsqr.data[:resnorm], 
-        label = "FLSQR");
+        label = "LSQR");
 
-    plot!(1 : history_sflsqr.iters, history_sflsqr.data[:resnorm], 
+    plot!(1 : history_sflsqr.iters, history_sflsqr.data[:resnorm], xlabel = "Iteration", ylabel = "Residual Norm", title = "FLSQR Residual Norms",
         label = "SFLSQR");
 
-    plot!(1 : history_sflsqr2.iters, history_sflsqr2.data[:resnorm], 
-        label = "SFLSQR-A", xlabel = "Iteration", ylabel = "Residual Norm", title = "FLSQR Residual Norms");
+    if show_adapted
+        plot!(1 : history_sflsqr2.iters, history_sflsqr2.data[:resnorm], 
+            label = "SFLSQR-A", xlabel = "Iteration", ylabel = "Residual Norm", title = "FLSQR Residual Norms");
+    end
    
     # plot!(1 : history_sflsqr3.iters, history_sflsqr3.data[:resnorm], 
     #     label = "SFLSQR-Q", xlabel = "Iteration", ylabel = "Residual Norm", title = "FLSQR Residual Norms");
 
-    p2 = plot(1 : history_lsqr.iters, history_lsqr.data[:err], 
-        label = "FLSQR");
+    p2 = plot(1 : history_lsqr.iters, history_lsqr.data[:err], xlabel = "Iteration", ylabel = "Error Norm", title = "FLSQR Error Norms",
+        label = "LSQR");
 
     plot!(1 : history_sflsqr.iters, history_sflsqr.data[:err], 
         label = "SFLSQR");
 
-    plot!(1 : history_sflsqr2.iters, history_sflsqr2.data[:err], 
-        label = "SFLSQR-A", xlabel = "Iteration", ylabel = "Error Norm", title = "FLSQR Error Norms",
-        legend = :topleft);
+    if show_adapted
+        plot!(1 : history_sflsqr2.iters, history_sflsqr2.data[:err], 
+            label = "SFLSQR-A", xlabel = "Iteration", ylabel = "Error Norm", title = "FLSQR Error Norms",
+            legend = :topleft);
+    end
 
     # plot!(1 : history_sflsqr3.iters, history_sflsqr3.data[:err], 
     #     label = "SFLSQR-Q", xlabel = "Iteration", ylabel = "Error Norm", title = "FLSQR Error Norms",
     #     legend = :topleft);
 
-    p = plot(p1, p2, layout = (1, 2))
+    p = plot(p1, p2, layout = (1, 2), fmt = :png, size=(800, 400))
 
     return p
 end

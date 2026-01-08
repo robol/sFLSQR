@@ -113,7 +113,7 @@ function low_rank_trunc(v, m, n, k)
 end
 
 function low_rank_trunc_rmz(v, m, n, k)
-    p = 5
+    p = 10
 
     X = reshape(v, (m, n))
     Ω = randn(n, k + p)

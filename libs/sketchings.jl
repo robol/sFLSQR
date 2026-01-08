@@ -6,13 +6,16 @@ using LinearAlgebra;
 If S is a symbol, generate a random sketching matrix of the specified type.
 If S is a matrix, return a function that applies the matrix. 
 If S is already a function, return it as is."""
-function generateSketch(S, s, n)
+function generateSketch(S, maxiter, n)
     if S isa Symbol
         if S == :countsketch
+            s = 2 * maxiter + 1
             return countsketch(s, n)
         elseif S == :gaussian
+            s = 2 * maxiter + 1
             return gaussian(s, n)
         elseif S == :rademacher
+            s = 2 * maxiter + 1
             return rademacher(s, n)
         else
             error("Unsupported sketch type. Supported types are :countsketch, :gaussian, :rademacher")

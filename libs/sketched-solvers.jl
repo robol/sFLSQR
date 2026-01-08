@@ -1,6 +1,12 @@
 using IterativeSolvers
 using LinearAlgebra
 
+export sflsqr, sflsmr
+
+function sflsmr(A, b, S; kwargs...)
+    return sflsqr(A, b, S; project = true, kwargs...)
+end
+
 """
     sflqr(A, b, S; kwargs) -> x, [history]
 
@@ -14,21 +20,21 @@ using LinearAlgebra
 - b : vector
     The right-hand side vector in the least squares problem.
 """
-function sflsqr(A::Matrix, b, S; maxiter=1000, tol=1e-6, xtrunc = x -> x, btrunc = b -> b, verbose = false, log = false, xex = nothing)
-    function handle(v, tflag)
-        if tflag == "transp"
-            return A' * v
-        end
-        if tflag == "notransp"
-            return A * v
-        end
+# function sflsqr(A::AbstractMatrix, b, S; project = false, maxiter=1000, tol=1e-6, xtrunc = x -> x, btrunc = b -> b, verbose = false, log = false, xex = nothing)
+#     function handle(v, tflag)
+#         if tflag == "transp"
+#             return A' * v
+#         end
+#         if tflag == "notransp"
+#             return A * v
+#         end
 
-        error("Unsupported tflag passed: should be either \"transp\" or \"notransp\"");
-    end
+#         error("Unsupported tflag passed: should be either \"transp\" or \"notransp\"");
+#     end
 
-    return sflsqr(handle, b, S; maxiter=maxiter, tol=tol, xtrunc = xtrunc, btrunc = btrunc, 
-       verbose = verbose, log = log, xex = xex)
-end
+#     return sflsqr(handle, b, S; project = project, maxiter=maxiter, tol=tol, xtrunc = xtrunc, btrunc = btrunc, 
+#        verbose = verbose, log = log, xex = xex)
+# end
 
 """
     sflqr(A, b, S; kwargs) -> x, [history]
@@ -64,7 +70,7 @@ end
 - history: vector
     Convergence history, only returned if log is true.
 """
-function sflsqr(A, b, S; project = false, maxiter=1000, tol=1e-6, korth = 2, xtrunc = x -> x, btrunc = b -> b, verbose = false, log = false, xex = nothing)
+function sflsqr(A::AbstractMatrix, b::AbstractVector, S; project = false, maxiter=1000, tol=1e-6, korth = 2, xtrunc = x -> x, btrunc = b -> b, verbose = false, log = false, xex = nothing)
     m = length(b)
 
     # Initialize variables
@@ -76,14 +82,15 @@ function sflsqr(A, b, S; project = false, maxiter=1000, tol=1e-6, korth = 2, xtr
     W[:, 1] = b / norm(b)
     y = []
 
-    z = A(W[:, 1], "transp")
+    # z = A(W[:, 1], "transp")
+    z = A' * W[:, 1]
     n = length(z)
 
     # Generate the sketching operator
     if project
-        Sop = generateSketch(S, 2 * maxiter + 1, n)
+        Sop = generateSketch(S, maxiter, n)
     else
-        Sop = generateSketch(S, 2 * maxiter + 1, m)
+        Sop = generateSketch(S, maxiter, m)
     end
 
     # Step 1: Compute the sketch of b, or of A^T b if we are in the projected case
@@ -134,7 +141,8 @@ function sflsqr(A, b, S; project = false, maxiter=1000, tol=1e-6, korth = 2, xtr
         Z[:, iter] = z
 
         # Step 3e: Apply A to the last vector in Z
-        w = A(Z[:, iter], "notransp")
+        # w = A(Z[:, iter], "notransp")
+        w = A * Z[:, iter]
 
         if ! project
             sAZ[:, iter] = Sop(w)
@@ -153,7 +161,8 @@ function sflsqr(A, b, S; project = false, maxiter=1000, tol=1e-6, korth = 2, xtr
         w = btrunc(w)
         H[iter+1, iter] = norm(w)
         w = w / H[iter+1, iter]
-        z = A(w, "transp")
+        # z = A(w, "transp")
+        z = A' * w
 
         # # Step 3l: Update the basis W
         if iter < maxiter
@@ -174,13 +183,14 @@ function sflsqr(A, b, S; project = false, maxiter=1000, tol=1e-6, korth = 2, xtr
         else
             y = sAZ[:, 1:iter] \ sb;
         end
-        res[iter] = norm(sb - sAZ[:, 1:iter] * y) / nrm_sb
+        res[iter] = norm(sb - sAZ[:, 1:iter] * y) # / nrm_sb
 
         if log
-            trueres[iter] = norm(b - A(Z[:, 1:iter] * y, "notransp")) / norm(b)
+            # trueres[iter] = norm(b - A(Z[:, 1:iter] * y, "notransp")) # / norm(b)
+            trueres[iter] = norm(b - A * (Z[:, 1:iter] * y)) # / norm(b)
 
             if xex !== nothing
-                err[iter] = norm(Z[:, 1:iter] * y - xex) / norm(xex)
+                err[iter] = norm(Z[:, 1:iter] * y - xex) # / norm(xex)
             end
         end
 
@@ -215,5 +225,3 @@ function sflsqr(A, b, S; project = false, maxiter=1000, tol=1e-6, korth = 2, xtr
         return x
     end
 end
-
-export sflsqr
