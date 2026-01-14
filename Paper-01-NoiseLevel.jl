@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v0.20.13
+# v0.20.21
 
 using Markdown
 using InteractiveUtils
@@ -151,6 +151,77 @@ begin
 	p
 end
 
+# ╔═╡ cfd464f4-81ba-403b-a9e1-bffba3c5fda5
+md"""
+# Combined images
+For easier reading in the plot, we provide images combining results for small and large noises.
+"""
+
+# ╔═╡ 1454ca6e-2ca1-4e6e-be3c-be9d77d4b156
+begin
+	plot(1 : maxiter, l1_lsqr.data[:resnorm], 
+		 label = "LSQR", title = "Noise level: 1%")
+	local p1 = plot!(1 : maxiter, l1_sflsqr.data[:resnorm], 
+					 label = "sFLSQR", xlabel = "Iterations", 
+					 ylabel = "Relative residual")
+	
+	plot(1 : maxiter, l1_lsqr.data[:err] / norm(x_true), 
+		 label = "LSQR", title = "Noise level: 1%")
+	local p2 = plot!(1 : maxiter, l1_sflsqr.data[:err] / norm(x_true), 
+					 label = "sFLSQR", 
+					 xlabel = "Iterations", ylabel = "Relative error")	
+	
+	plot(1 : maxiter, l2_lsqr.data[:resnorm], 
+		 label = "LSQR", xlabel = "Iterations", 
+		 ylabel = "Relative residual", title = "Noise level: 15%")
+	local p3 = plot!(1 : maxiter, l2_sflsqr.data[:resnorm], label = "sFLSQR")
+	
+	plot(1 : maxiter, l2_lsqr.data[:err] / norm(x_true), label = "LSQR", 
+		 xlabel = "Iterations", ylabel = "Relative error", 
+		 title = "Noise level: 15%")
+	local p4 = plot!(1 : maxiter, l2_sflsqr.data[:err] / norm(x_true), 
+					 label = "sFLSQR")
+	
+	local p = plot(p1, p2, p3, p4, layout = (2, 2), size = (800, 600))
+	savefig(p, "images/paper_01_combined.png")
+	p
+end
+
+# ╔═╡ 5a39ec36-c42d-4503-97fb-80e25528851c
+begin
+	plot(1 : maxiter, l1_lsqr.data[:resnorm], 
+		 label = "LSQR", title = "Noise level: 1%")
+	local p1 = plot!(1 : maxiter, l1_sflsqr.data[:resnorm], 
+					 label = "sFLSQR", xlabel = "Iterations", 
+					 ylabel = "Relative residual")
+	plot!(1 : maxiter, l1_sflsmr.data[:resnorm], label = "sFLSMR")
+	
+	plot(1 : maxiter, l1_lsqr.data[:err] / norm(x_true), 
+		 label = "LSQR", title = "Noise level: 1%")
+	local p2 = plot!(1 : maxiter, l1_sflsqr.data[:err] / norm(x_true), 
+					 label = "sFLSQR", 
+					 xlabel = "Iterations", ylabel = "Relative error")
+	plot!(1 : maxiter, l1_sflsmr.data[:err] / norm(x_true), 
+					 label = "sFLSMR")
+	
+	plot(1 : maxiter, l2_lsqr.data[:resnorm], 
+		 label = "LSQR", xlabel = "Iterations", 
+		 ylabel = "Relative residual", title = "Noise level: 15%")
+	local p3 = plot!(1 : maxiter, l2_sflsqr.data[:resnorm], label = "sFLSQR")
+	plot!(1 : maxiter, l2_sflsmr.data[:resnorm], label = "sFLSMR")
+	
+	plot(1 : maxiter, l2_lsqr.data[:err] / norm(x_true), label = "LSQR", 
+		 xlabel = "Iterations", ylabel = "Relative error", 
+		 title = "Noise level: 15%")
+	local p4 = plot!(1 : maxiter, l2_sflsqr.data[:err] / norm(x_true), 
+					 label = "sFLSQR")
+	plot!(1 : maxiter, l2_sflsmr.data[:err] / norm(x_true), label = "sFLSMR")
+	
+	local p = plot(p1, p2, p3, p4, layout = (2, 2), size = (800, 600))
+	savefig(p, "images/paper_01_sflsmr_combined.png")
+	p
+end
+
 # ╔═╡ Cell order:
 # ╠═c7506c0d-4fc6-4edc-a539-0c678bafe809
 # ╟─4f980f90-d664-11f0-ae3e-a92e9c26659e
@@ -167,8 +238,11 @@ end
 # ╠═08e74d75-b958-445e-aa22-7627b8517d92
 # ╟─b76f514b-fba1-47ce-958e-d30fb7b239f0
 # ╠═5878db23-ccb7-4d1c-b363-3e8f9724fe82
-# ╠═c2f1b61c-27f9-49b1-af5c-f7fd964bcc3f
+# ╟─c2f1b61c-27f9-49b1-af5c-f7fd964bcc3f
 # ╠═5f654694-9632-418c-b57d-408f540da2a7
 # ╠═d83a8ef1-915d-4f3e-acd0-9d91e21dfd63
 # ╟─7fae95dd-d195-4106-9b9c-262eb4da3653
 # ╠═c05a47ef-0b62-442c-afda-76e2e46e505f
+# ╟─cfd464f4-81ba-403b-a9e1-bffba3c5fda5
+# ╠═1454ca6e-2ca1-4e6e-be3c-be9d77d4b156
+# ╠═5a39ec36-c42d-4503-97fb-80e25528851c

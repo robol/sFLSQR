@@ -5,11 +5,12 @@ astra = pyimport("astra")
 
 include("matrix-free.jl")
 
-function AstraCreate2DTestProblem()
-	vol_geom = astra.create_vol_geom(256, 256)
-	proj_geom = astra.create_proj_geom("parallel", 1.0, 384, 
-		collect(range(0, π, 180))
+function AstraCreate2DTestProblem(n, p, k)
+	vol_geom = astra.create_vol_geom(n, n)
+	proj_geom = astra.create_proj_geom("parallel", 1.0, p, 
+		collect(range(0, π, k))
 	)
+	# We can use "cuda" to have the CUDA implementation?
 	proj_id = astra.create_projector("strip", proj_geom, vol_geom)
 
 	# Create a sinogram from a phantom
@@ -18,17 +19,39 @@ function AstraCreate2DTestProblem()
 
 	# Linear operator
 	A_astra_op = astra.OpTomo(proj_id)
-	A_astra = MatrixFreeOperator{Float32}(384 * 180, length(P), x -> (A_astra_op*x).ravel(), x -> (A_astra_op.T * x).ravel())
+	A_astra = MatrixFreeOperator{Float32}(p*k, length(P), x -> (A_astra_op*x).ravel(), x -> (A_astra_op.T * x).ravel())
 	sinogram = A_astra * reshape(P, length(P))
 
 	return (A_astra, P, sinogram)
 end
 
-function AstraCreate3DGPUTestProblem()
-        n = 128
-        p1 = 144
-	p2 = 121
-        k = 160
+
+function AstraCreate2DGPUTestProblem(n, p, k)
+	vol_geom = astra.create_vol_geom(n, n)
+	proj_geom = astra.create_proj_geom("parallel", 1.0, p, 
+		collect(range(0, π, k))
+	)
+	# We can use "cuda" to have the CUDA implementation?
+	proj_id = astra.create_projector("cuda", proj_geom, vol_geom)
+
+	# Create a sinogram from a phantom
+	phantom_id, P = astra.data2d.shepp_logan(vol_geom)
+	astra.data2d.delete(phantom_id)
+
+	# Linear operator
+	A_astra_op = astra.OpTomo(proj_id)
+	A_astra = MatrixFreeOperator{Float32}(p*k, length(P), x -> (A_astra_op*x).ravel(), x -> (A_astra_op.T * x).ravel())
+	sinogram = A_astra * reshape(P, length(P))
+
+	return (A_astra, P, sinogram)
+end
+
+
+function AstraCreate3DGPUTestProblem(n, p1, p2, k)
+        #n = 128
+        #p1 = 144
+	#p2 = 121
+        #k = 160
 	local vol_geom = astra.create_vol_geom(n, n, n)
 	local proj_geom = astra.create_proj_geom("parallel3d", 1.0, 1.0, p1, p2,  
 		collect(range(0, π, k))

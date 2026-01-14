@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v0.20.13
+# v0.20.21
 
 using Markdown
 using InteractiveUtils
@@ -221,25 +221,25 @@ end
 
 # ╔═╡ c26eb96f-b91a-4d77-8c9a-7550397e3564
 begin
-	res_flsqr = plot(1 : history_flsqr.iters, 
-					history_flsqr.data[:resnorm] / norm(rhs_noise),
-					title = "Relative Residual", 
-					label = "FLSQR", 
-					xlabel = "Iterations")
-	res_flsqr = plot!(1 : history_lsqr.iters, 
+	res_flsqr = plot(1 : history_lsqr.iters, 
 					history_lsqr.data[:resnorm] / norm(rhs_noise),
 					title = "Relative Residual", 
 					label = "LSQR", 
 					xlabel = "Iterations")	
-	err_flsqr = plot(1 : history_flsqr.iters, 
-					history_flsqr.data[:err] / norm(image),
-					title = "Relative Error", 
+	res_flsqr = plot!(1 : history_flsqr.iters, 
+					history_flsqr.data[:resnorm] / norm(rhs_noise),
+					title = "Relative Residual", 
 					label = "FLSQR", 
 					xlabel = "Iterations")
-	err_flsqr = plot!(1 : history_lsqr.iters, 
+	err_flsqr = plot(1 : history_lsqr.iters, 
 					history_lsqr.data[:err] / norm(image),
 					title = "Relative Error", 
 					label = "LSQR", 
+					xlabel = "Iterations")
+	err_flsqr = plot!(1 : history_flsqr.iters, 
+					history_flsqr.data[:err] / norm(image),
+					title = "Relative Error", 
+					label = "FLSQR", 
 					xlabel = "Iterations")
 	local p = plot(res_flsqr, err_flsqr, layout = (1, 2), size = (800, 400))
 	savefig(p, "images/plot_00_flsqr.png")
