@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v0.20.21
+# v0.20.13
 
 using Markdown
 using InteractiveUtils
@@ -51,7 +51,7 @@ This notebook uses the classical cameraman image and tests regularization with l
 
 # ╔═╡ b7a99f87-d768-4a33-a774-d33231275f01
 begin
-	image = float64.(testimage("cameraman"))
+	image = float64.(convert(Array{Gray}, testimage("house")))
 	local p = plot(colorview(Gray, image), title = "Original image", grid = false, axis = false)
 	savefig(p, "images/cameraman.png")
 	p
@@ -176,12 +176,27 @@ Since the built-in LSQR does not support tracking the error, we run our own impl
 # ╔═╡ 612ddde6-d9d8-4e4f-825d-e09554e6e783
 x_lsqr, history_lsqr = lsqr_xex(A_inpaint, rhs_noise, maxiter = maxiter, log = true, xex = reshape(image, 512^2));
 
+# ╔═╡ 3acde68f-ffa5-4a19-9104-34136374e06c
+begin
+	best_idx = argmin(history_lsqr.data[:err])
+	x_lsqr_30 = lsqr_xex(A_inpaint, rhs_noise, maxiter = best_idx);
+	best_idx
+end
+
 # ╔═╡ 0cf28672-51b0-45d3-bcef-80d19cad5f66
 begin
 	rec_lsqr = plot(colorview(Gray, reshape(x_lsqr, sz_x)), 
 				axis = false, grid = false, title = "LSQR Recovered image")
 	savefig(rec_lsqr, "images/paper_00_lsqr_50.png")
 	rec_lsqr
+end
+
+# ╔═╡ 383203cc-a3c7-4e51-81be-fe91b19c7223
+begin
+	rec_lsqr_30 = plot(colorview(Gray, reshape(x_lsqr_30, sz_x)), 
+				axis = false, grid = false, title = "LSQR Recovered image")
+	savefig(rec_lsqr_30, "images/paper_00_lsqr_30.png")
+	rec_lsqr_30
 end
 
 # ╔═╡ 46f7ab09-409e-40aa-a546-076f2604ff23
@@ -196,7 +211,7 @@ begin
 					title = "Relative Error", 
 					label = "LSQR", 
 					xlabel = "Iterations")	
-	plot(res_lsqr, err_lsqr, layout = (1, 2), size = (800, 400))
+	plot(res_lsqr, err_lsqr, layout = (1, 2), size = (800, 300))
 end
 
 # ╔═╡ b05fa6a5-e744-4872-9351-375376612330
@@ -229,8 +244,7 @@ begin
 	res_flsqr = plot!(1 : history_flsqr.iters, 
 					history_flsqr.data[:resnorm] / norm(rhs_noise),
 					title = "Relative Residual", 
-					label = "FLSQR", 
-					xlabel = "Iterations")
+					label = "FLSQR")
 	err_flsqr = plot(1 : history_lsqr.iters, 
 					history_lsqr.data[:err] / norm(image),
 					title = "Relative Error", 
@@ -239,9 +253,8 @@ begin
 	err_flsqr = plot!(1 : history_flsqr.iters, 
 					history_flsqr.data[:err] / norm(image),
 					title = "Relative Error", 
-					label = "FLSQR", 
-					xlabel = "Iterations")
-	local p = plot(res_flsqr, err_flsqr, layout = (1, 2), size = (800, 400))
+					label = "FLSQR")
+	local p = plot(res_flsqr, err_flsqr, layout = (1, 2), size = (800, 300))
 	savefig(p, "images/plot_00_flsqr.png")
 	p
 end
@@ -253,10 +266,16 @@ The two methods do not have the same cost. We make a comparison without tracking
 """
 
 # ╔═╡ 9a5008d7-9376-447b-9daf-4c6580da6d35
+# ╠═╡ disabled = true
+#=╠═╡
 @btime lsqr(A_inpaint, rhs_noise, maxiter = maxiter);
+  ╠═╡ =#
 
 # ╔═╡ 76db0669-d12c-4bc8-a3d1-4f827b28a9a4
+# ╠═╡ disabled = true
+#=╠═╡
 @btime flsqr(A_inpaint, xtrunc = x -> low_rank_trunc(x, 512, 512, trank), rhs_noise, maxiter = maxiter);
+  ╠═╡ =#
 
 # ╔═╡ Cell order:
 # ╠═2828aa2a-da40-11f0-a084-dd24beb2a9c2
@@ -280,7 +299,9 @@ The two methods do not have the same cost. We make a comparison without tracking
 # ╠═70e8cfe0-e6c1-4fe2-86f8-c10a3ddcffb4
 # ╟─b9fb03fc-2431-4d84-837a-96e9587fb9e8
 # ╠═612ddde6-d9d8-4e4f-825d-e09554e6e783
+# ╠═3acde68f-ffa5-4a19-9104-34136374e06c
 # ╠═0cf28672-51b0-45d3-bcef-80d19cad5f66
+# ╠═383203cc-a3c7-4e51-81be-fe91b19c7223
 # ╠═46f7ab09-409e-40aa-a546-076f2604ff23
 # ╟─b05fa6a5-e744-4872-9351-375376612330
 # ╠═32b7bcd6-4d41-402c-90f0-c855ea02c6a5

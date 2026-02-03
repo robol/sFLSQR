@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v0.20.21
+# v0.20.8
 
 using Markdown
 using InteractiveUtils
@@ -82,7 +82,7 @@ begin
 	plot(1 : maxiter, l1_lsqr.data[:err] / norm(x_true), label = "LSQR")
 	local p2 = plot!(1 : maxiter, l1_sflsqr.data[:err] / norm(x_true), label = "sFLSQR", 
 		  xlabel = "Iterations", ylabel = "Relative error")
-	local p = plot(p1, p2, layout = (1, 2), plot_title = "Noise level 1%", size = (800, 400))
+	local p = plot(p1, p2, layout = (1, 2), plot_title = "Noise level 1%", size = (800, 300))
 	savefig(p, "images/paper_01_noise_1.png")
 	p
 end
@@ -102,7 +102,7 @@ begin
 		  xlabel = "Iterations", ylabel = "Relative error")
 	local p2 = plot!(1 : maxiter, l1_sflsmr.data[:err] / norm(x_true), 
 					 label = "sFLSMR")
-	local p = plot(p1, p2, layout = (1, 2), plot_title = "Noise level 1%", size = (800, 400))
+	local p = plot(p1, p2, layout = (1, 2), plot_title = "Noise level 1%", size = (800, 300))
 	savefig(p, "images/paper_01_noise_1_sflsmr.png")
 	p
 end
@@ -117,7 +117,7 @@ We now repeat the same test with the noise ``\eta_2``, which has noise level ``1
 begin
 	x2_lsqr, l2_lsqr = lsqr_xex(A, b + η2, maxiter = maxiter, log = true, xex = x_true);
 	x2_sflsqr, l2_sflsqr = sflsqr(A, b + η2, :gaussian, maxiter = maxiter, log = true, xex = x_true);
-	x2_sflsmr, l2_sflsmr = sflsqr(A, b + η2, project = true, :gaussian, maxiter = maxiter, log = true, xex = x_true);
+	x2_sflsmr, l2_sflsmr = sflsmr(A, b + η2, :gaussian, maxiter = maxiter, log = true, xex = x_true);
 end;
 
 # ╔═╡ d83a8ef1-915d-4f3e-acd0-9d91e21dfd63
@@ -127,7 +127,7 @@ begin
 	plot(1 : maxiter, l2_lsqr.data[:err] / norm(x_true), label = "LSQR", 
 		xlabel = "Iterations", ylabel = "Relative error")
 	local p2 = plot!(1 : maxiter, l2_sflsqr.data[:err] / norm(x_true), label = "sFLSQR")
-	local p = plot(p1, p2, layout = (1, 2), plot_title = "Noise level 15%", size = (800, 400))
+	local p = plot(p1, p2, layout = (1, 2), plot_title = "Noise level 15%", size = (800, 300))
 	savefig(p, "images/paper_01_noise_15.png")
 	p
 end
@@ -146,7 +146,7 @@ begin
 		xlabel = "Iterations", ylabel = "Relative error")
 	plot!(1 : maxiter, l2_sflsqr.data[:err] / norm(x_true), label = "sFLSQR")
 	local p2 = plot!(1 : maxiter, l2_sflsmr.data[:err] / norm(x_true), label = "sFLSMR")
-	local p = plot(p1, p2, layout = (1, 2), plot_title = "Noise level 15%", size = (800, 400))
+	local p = plot(p1, p2, layout = (1, 2), plot_title = "Noise level 15%", size = (800, 300))
 	savefig(p, "images/paper_01_noise_15_sflsmr.png")
 	p
 end

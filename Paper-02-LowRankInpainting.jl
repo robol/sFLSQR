@@ -52,7 +52,7 @@ This notebook uses the classical cameraman image and tests regularization with l
 
 # ╔═╡ b7a99f87-d768-4a33-a774-d33231275f01
 begin
-	image = float64.(testimage("cameraman"))
+	image = float64.(convert(Array{Gray}, testimage("house")))
 	local p = plot(colorview(Gray, image), title = "Original image", grid = false, axis = false)
 end
 
@@ -238,7 +238,7 @@ end
 begin
 	plot(1 : maxiter, log_flsqr.data[:resnorm] / norm(rhs_noise), label = "FLSQR")
 	plot!(1 : maxiter, log_sflsmr.data[:resnorm] / norm(rhs_noise), label = "sFLSMR")
-	local p1 = plot!(1 : maxiter, log_sflsmr_rmz.data[:resnorm] / norm(rhs_noise), label = "sFLSMR-QRND", xlabel = "Iterations", ylabel = "Relative residual")	
+	local p1 = plot!(1 : maxiter, log_sflsmr_rmz.data[:resnorm] / norm(rhs_noise), label = "sFLSMR-RND", xlabel = "Iterations", ylabel = "Relative residual")	
 	plot(1 : maxiter, log_flsqr.data[:err] / norm(x_true), label = "FLSQR")
 	plot!(1 : maxiter, log_sflsmr.data[:err] / norm(x_true), label = "sFLSMR")
 	local p2 = plot!(1 : maxiter, log_sflsmr_rmz.data[:err] / norm(x_true), label = "sFLSMR-RND", xlabel = "Iterations", ylabel = "Relative error")
