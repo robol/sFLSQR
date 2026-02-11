@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v0.20.13
+# v0.20.21
 
 using Markdown
 using InteractiveUtils
@@ -36,7 +36,7 @@ To construct a simple test, we build a matrix ``A`` of size ``m \times n``, with
 """
 
 # ╔═╡ 57d50d65-bad0-4f6e-8116-c8c41e1adafc
-m = 512; n = 256; ρ = 0.98; A = [ diagm(ρ.^(1 : n)) ; zeros(n, n) ];
+m = 1024; n = 512; ρ = 1.01; A = [ diagm(ρ.^(-(0 : n-1))) ; zeros(m-n, n) ];
 
 # ╔═╡ 6a3c1ae3-47a8-4772-862e-ecf49c7b51b2
 md"""
@@ -44,7 +44,7 @@ We choose the RHS ``b`` as a random vector with i.i.d entries uniformly distribu
 """
 
 # ╔═╡ e382e04b-6ee5-4143-8973-3f2bc1bae687
-x_true = rand(n); b = A*x_true; b = b / norm(b, 2); 
+x_true = ones(n); b = A*x_true; nrmb = norm(b, 2); b = b / nrmb; x_true /= nrmb;
 
 # ╔═╡ 343bef52-a25e-47db-ab91-367e9816b334
 md"""
@@ -52,7 +52,7 @@ Finally, we add Gaussian noise with different noie levels in ``\eta_1`` and ``\e
 """
 
 # ╔═╡ bbd096f6-6446-42e6-9888-36cc6227b3c7
-η = randn(m); η1 = 0.01 * η / norm(η); η2 = 0.15 * η / norm(η);
+η = randn(m); η1 = 0.01 * η / norm(η); η2 = 0.10 * η / norm(η);
 
 # ╔═╡ 23238bcc-0055-480a-a03b-6b3a2e1c542f
 md"""
@@ -120,6 +120,9 @@ begin
 	x2_sflsmr, l2_sflsmr = sflsmr(A, b + η2, :gaussian, maxiter = maxiter, log = true, xex = x_true);
 end;
 
+# ╔═╡ d9bab908-2694-4dea-bbb6-c2cfa076837d
+l2_lsqr[:resnorm][end] \ l2_sflsqr[:resnorm][end]
+
 # ╔═╡ d83a8ef1-915d-4f3e-acd0-9d91e21dfd63
 begin
 	plot(1 : maxiter, l2_lsqr.data[:resnorm], label = "LSQR", xlabel = "Iterations", ylabel = "Relative residual")
@@ -127,7 +130,7 @@ begin
 	plot(1 : maxiter, l2_lsqr.data[:err] / norm(x_true), label = "LSQR", 
 		xlabel = "Iterations", ylabel = "Relative error")
 	local p2 = plot!(1 : maxiter, l2_sflsqr.data[:err] / norm(x_true), label = "sFLSQR", bottom_margin = 10mm)
-	local p = plot(p1, p2, layout = (1, 2), plot_title = "Noise level 15%", size = (800, 300), bottom_margin = 10mm)
+	local p = plot(p1, p2, layout = (1, 2), plot_title = "Noise level 10%", size = (800, 300), bottom_margin = 10mm)
 	savefig(p, "images/paper_01_noise_15.png")
 	savefig(p2, "images/paper_01_noise_15_erronly.png")
 	p
@@ -147,7 +150,7 @@ begin
 		xlabel = "Iterations", ylabel = "Relative error")
 	plot!(1 : maxiter, l2_sflsqr.data[:err] / norm(x_true), label = "sFLSQR")
 	local p2 = plot!(1 : maxiter, l2_sflsmr.data[:err] / norm(x_true), label = "sFLSMR", bottom_margin = 10mm)
-	local p = plot(p1, p2, layout = (1, 2), plot_title = "Noise level 15%", size = (800, 300), bottom_margin = 10mm)
+	local p = plot(p1, p2, layout = (1, 2), plot_title = "Noise level 10%", size = (800, 300), bottom_margin = 10mm)
 	savefig(p, "images/paper_01_noise_15_sflsmr.png")
 	savefig(p2, "images/paper_01_noise_15_sflsmr_erronly.png")
 	p
@@ -175,12 +178,12 @@ begin
 	
 	plot(1 : maxiter, l2_lsqr.data[:resnorm], 
 		 label = "LSQR", xlabel = "Iterations", 
-		 ylabel = "Relative residual", title = "Noise level: 15%")
+		 ylabel = "Relative residual", title = "Noise level: 10%")
 	local p3 = plot!(1 : maxiter, l2_sflsqr.data[:resnorm], label = "sFLSQR")
 	
 	plot(1 : maxiter, l2_lsqr.data[:err] / norm(x_true), label = "LSQR", 
 		 xlabel = "Iterations", ylabel = "Relative error", 
-		 title = "Noise level: 15%")
+		 title = "Noise level: 10%")
 	local p4 = plot!(1 : maxiter, l2_sflsqr.data[:err] / norm(x_true), 
 					 label = "sFLSQR")
 	
@@ -208,13 +211,13 @@ begin
 	
 	plot(1 : maxiter, l2_lsqr.data[:resnorm], 
 		 label = "LSQR", xlabel = "Iterations", 
-		 ylabel = "Relative residual", title = "Noise level: 15%")
+		 ylabel = "Relative residual", title = "Noise level: 10%")
 	local p3 = plot!(1 : maxiter, l2_sflsqr.data[:resnorm], label = "sFLSQR")
 	plot!(1 : maxiter, l2_sflsmr.data[:resnorm], label = "sFLSMR")
 	
 	plot(1 : maxiter, l2_lsqr.data[:err] / norm(x_true), label = "LSQR", 
 		 xlabel = "Iterations", ylabel = "Relative error", 
-		 title = "Noise level: 15%")
+		 title = "Noise level: 10%")
 	local p4 = plot!(1 : maxiter, l2_sflsqr.data[:err] / norm(x_true), 
 					 label = "sFLSQR")
 	plot!(1 : maxiter, l2_sflsmr.data[:err] / norm(x_true), label = "sFLSMR")
@@ -238,6 +241,7 @@ end
 # ╟─8fe01f48-1fbe-43d0-bdfb-4b55839524db
 # ╠═c3627121-0921-4e62-8f1c-06b5e33aac73
 # ╠═08e74d75-b958-445e-aa22-7627b8517d92
+# ╠═d9bab908-2694-4dea-bbb6-c2cfa076837d
 # ╟─b76f514b-fba1-47ce-958e-d30fb7b239f0
 # ╠═5878db23-ccb7-4d1c-b363-3e8f9724fe82
 # ╟─c2f1b61c-27f9-49b1-af5c-f7fd964bcc3f
