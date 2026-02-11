@@ -6,10 +6,11 @@ using InteractiveUtils
 
 # ╔═╡ 8db89f60-40e3-4678-afd5-6c38353f467e
 # ╠═╡ show_logs = false
-import Pkg; Pkg.activate(); Pkg.add(["Plots", "PyCall", "Images", "IterativeSolvers", "DSP", "BenchmarkTools" ])
+import Pkg; Pkg.activate(); Pkg.add(["Plots", "PyCall", "Images", "IterativeSolvers", "DSP", "BenchmarkTools", "ProfileCanvas" ])
 
 # ╔═╡ 4acf3d95-6e64-497c-9bc3-685efc6b6cf5
-using Plots, Images, IterativeSolvers, LinearAlgebra, DSP, BenchmarkTools, Plots.PlotMeasures;
+# ╠═╡ show_logs = false
+using Plots, Images, IterativeSolvers, LinearAlgebra, DSP, BenchmarkTools, Plots.PlotMeasures, ProfileCanvas;
 
 # ╔═╡ 8c9f662a-a2df-4c1d-8a33-5b4f7d5b9810
 begin
@@ -25,7 +26,7 @@ begin
 end
 
 # ╔═╡ f71630fb-ceee-4d06-97e5-93ff12a1d0a9
-noise_level = 0.05
+noise_level = 0.10
 
 # ╔═╡ 229f044c-07f0-4455-93dd-97049856cae1
 ktrunc = 50
@@ -40,8 +41,8 @@ md"""
 
 # ╔═╡ 25296df7-b306-4bd8-8506-5ba6a30f3af4
 begin
-	(A_2D, P_2D, sino_2D) = AstraCreate2DGPUTestProblem(1024, 5600, 180, noise_level);
-	local noise = rand(Float32, size(sino_2D)); noise /= norm(noise);
+	(A_2D, P_2D, sino_2D) = AstraCreate2DGPUTestProblem(1024, 5600, 180);
+	local noise = randn(Float32, size(sino_2D)); noise /= norm(noise);
 	sino_2D_noise = sino_2D + noise * noise_level * norm(sino_2D);
 end;
 
@@ -120,13 +121,19 @@ begin
 	p
 end
 
+# ╔═╡ ddd6cfef-99e4-46cc-b453-78cc9d4aa023
+@profview lsqr_xex(A_2D, reshape(sino_2D_noise, length(sino_2D)), maxiter = maxiter)
+
 # ╔═╡ 0387e840-749a-4c6e-86f3-9c3f1a8d29cf
 md"""
 ## Timings
 """
 
 # ╔═╡ 5b02ccab-76a4-4389-ac07-a50f1ec54b42
+# ╠═╡ disabled = true
+#=╠═╡
  @btime lsqr_xex(A_2D, reshape(sino_2D_noise, length(sino_2D)), maxiter = maxiter);
+  ╠═╡ =#
 
 # ╔═╡ 394a5062-fd63-4056-81f9-ac17d8791141
 # ╠═╡ disabled = true
@@ -158,6 +165,7 @@ md"""
 # ╠═14e23257-f93f-49b5-bcf0-bc64771888f2
 # ╠═75f48ab6-f7e3-4645-b65b-7ce62c417ce9
 # ╠═a1a268b2-a93f-42a4-b5f2-be5f51464cca
+# ╠═ddd6cfef-99e4-46cc-b453-78cc9d4aa023
 # ╟─0387e840-749a-4c6e-86f3-9c3f1a8d29cf
 # ╠═5b02ccab-76a4-4389-ac07-a50f1ec54b42
 # ╠═394a5062-fd63-4056-81f9-ac17d8791141

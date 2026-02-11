@@ -35,8 +35,8 @@ maxiter = 50
 
 # ╔═╡ b4e0680d-0a8b-43d0-929f-8d75693dcb1e
 begin
-	(A_3D, P_3D, sino_3D) = AstraCreate3DGPUTestProblem(256, 420, 420, 160, noise_level)
-	local noise = rand(Float32, size(sino_3D)); noise /= norm(noise)
+	(A_3D, P_3D, sino_3D) = AstraCreate3DGPUTestProblem(256, 420, 420, 160)
+	local noise = randn(Float32, size(sino_3D)); noise /= norm(noise)
 	sino_3D_noise = sino_3D + noise * noise_level * norm(sino_3D);
 end;
 
