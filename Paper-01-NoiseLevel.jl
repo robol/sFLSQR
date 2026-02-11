@@ -1,5 +1,5 @@
 ### A Pluto.jl notebook ###
-# v0.20.8
+# v0.20.13
 
 using Markdown
 using InteractiveUtils
@@ -9,7 +9,7 @@ using InteractiveUtils
 begin
 	import Pkg; Pkg.activate()	
 	Pkg.add([ "IterativeSolvers", "Plots" ])
-	using IterativeSolvers, Plots, LinearAlgebra
+	using IterativeSolvers, Plots, LinearAlgebra, Plots.PlotMeasures
 
 	Plots.default(linewidth = 3, dpi = 600, fontfamily = "Computer Modern")
 	include("./libs/SketchyLS.jl")
@@ -36,7 +36,7 @@ To construct a simple test, we build a matrix ``A`` of size ``m \times n``, with
 """
 
 # ╔═╡ 57d50d65-bad0-4f6e-8116-c8c41e1adafc
-m = 1024; n = 512; ρ = 0.98; A = [ diagm(ρ.^(1 : n)) ; zeros(n, n) ];
+m = 512; n = 256; ρ = 0.98; A = [ diagm(ρ.^(1 : n)) ; zeros(n, n) ];
 
 # ╔═╡ 6a3c1ae3-47a8-4772-862e-ecf49c7b51b2
 md"""
@@ -126,9 +126,10 @@ begin
 	local p1 = plot!(1 : maxiter, l2_sflsqr.data[:resnorm], label = "sFLSQR")
 	plot(1 : maxiter, l2_lsqr.data[:err] / norm(x_true), label = "LSQR", 
 		xlabel = "Iterations", ylabel = "Relative error")
-	local p2 = plot!(1 : maxiter, l2_sflsqr.data[:err] / norm(x_true), label = "sFLSQR")
-	local p = plot(p1, p2, layout = (1, 2), plot_title = "Noise level 15%", size = (800, 300))
+	local p2 = plot!(1 : maxiter, l2_sflsqr.data[:err] / norm(x_true), label = "sFLSQR", bottom_margin = 10mm)
+	local p = plot(p1, p2, layout = (1, 2), plot_title = "Noise level 15%", size = (800, 300), bottom_margin = 10mm)
 	savefig(p, "images/paper_01_noise_15.png")
+	savefig(p2, "images/paper_01_noise_15_erronly.png")
 	p
 end
 
@@ -145,9 +146,10 @@ begin
 	plot(1 : maxiter, l2_lsqr.data[:err] / norm(x_true), label = "LSQR", 
 		xlabel = "Iterations", ylabel = "Relative error")
 	plot!(1 : maxiter, l2_sflsqr.data[:err] / norm(x_true), label = "sFLSQR")
-	local p2 = plot!(1 : maxiter, l2_sflsmr.data[:err] / norm(x_true), label = "sFLSMR")
-	local p = plot(p1, p2, layout = (1, 2), plot_title = "Noise level 15%", size = (800, 300))
+	local p2 = plot!(1 : maxiter, l2_sflsmr.data[:err] / norm(x_true), label = "sFLSMR", bottom_margin = 10mm)
+	local p = plot(p1, p2, layout = (1, 2), plot_title = "Noise level 15%", size = (800, 300), bottom_margin = 10mm)
 	savefig(p, "images/paper_01_noise_15_sflsmr.png")
+	savefig(p2, "images/paper_01_noise_15_sflsmr_erronly.png")
 	p
 end
 

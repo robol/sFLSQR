@@ -25,7 +25,7 @@ begin
 	Pkg.add([ "Images", "TestImages", "DSP", "Revise", "Plots", "IterativeSolvers", "PlutoUI", "BenchmarkTools", "ProfileCanvas" ])
 
         using Images, TestImages, Revise, DSP, Plots
-	using LinearAlgebra, IterativeSolvers, PlutoUI, BenchmarkTools, ProfileCanvas
+	using LinearAlgebra, IterativeSolvers, PlutoUI, BenchmarkTools, ProfileCanvas, Plots.PlotMeasures
 	
 	Plots.default(linewidth = 3, dpi = 600, fontfamily = "Computer Modern")
 end
@@ -105,7 +105,20 @@ begin
 	II = vcat(I1, I2)
 	bs = blur_and_subsample(PSF, II, image)
 	bs2 = blur_and_subsample_T(PSF, II, bs)
-	colorview(Gray, bs)
+
+	local p = plot(colorview(Gray, bs), title = "Blurred and subsampled image", axis = false, grid = false)
+	savefig(p, "images/cameraman_00.png")
+	p
+end
+
+# ╔═╡ b1c04796-365a-473f-85b4-500d3a909ec2
+begin
+	# Demonstrating the singular value decay in the house image
+	local sv = svdvals(image)
+
+	local p = plot(sv[1:100] ./ sv[1], yaxis = :log10, title = "Singular values of the house image", xlabel = "j", ylabel = "\$\\sigma_j / \\sigma_1\$", label = "singular values")
+	savefig(p, "images/house_sv.png")
+	p
 end
 
 # ╔═╡ 6f8425ea-dbd8-4ec6-9b84-9588b34a11d5
@@ -132,7 +145,7 @@ begin
 	noise = randn(size(bs, 1), size(bs, 2)); noise /= norm(noise)
 	noise[II] .= 0
 	bs_noise = bs + noise * noise_level * norm(bs)
-	local p = plot(colorview(Gray, bs_noise), title = "Blurred and subsampled image", axis = false, grid = false)
+	local p = plot(colorview(Gray, bs_noise), title = "Blurred and subsampled image + noise", axis = false, grid = false)
 	savefig(p, "images/cameraman_00_noise.png")
 	p
 end
@@ -211,7 +224,22 @@ begin
 					title = "Relative Error", 
 					label = "LSQR", 
 					xlabel = "Iterations")	
-	plot(res_lsqr, err_lsqr, layout = (1, 2), size = (800, 300))
+	local p = plot(res_lsqr, err_lsqr, layout = (1, 2), size = (800, 300), 
+				  bottom_margin = 10mm)
+	savefig(p, "images/plot_00_lsqr.png")
+	p
+end
+
+# ╔═╡ 5893b976-bea0-47e4-9d1a-f2f71dc9847e
+# For presentation only: we try to run a number of 5,10, 20, 30 iterations to see 
+# how the image improves
+begin
+	for nit = [10, 20, 30, 40]
+		local xx = lsqr(A_inpaint, rhs_noise, maxiter = nit)
+		local pp = plot(colorview(Gray, reshape(xx, sz_x)), 
+						title = "$(nit) LSQR iterations", grid = false, axis = false)
+		savefig(pp, "images/ex_00_$(nit)_lsqr.png")
+	end
 end
 
 # ╔═╡ b05fa6a5-e744-4872-9351-375376612330
@@ -254,7 +282,8 @@ begin
 					history_flsqr.data[:err] / norm(image),
 					title = "Relative Error", 
 					label = "FLSQR")
-	local p = plot(res_flsqr, err_flsqr, layout = (1, 2), size = (800, 300))
+	local p = plot(res_flsqr, err_flsqr, layout = (1, 2), 
+				   size = (800, 300), bottom_margin = 10mm)
 	savefig(p, "images/plot_00_flsqr.png")
 	p
 end
@@ -290,6 +319,7 @@ The two methods do not have the same cost. We make a comparison without tracking
 # ╠═06121480-4654-4e55-a360-0fc547c9be94
 # ╟─29aac9cc-fb8e-482d-80a3-e026056ef624
 # ╠═5cfb1e8b-e3c9-4d5d-9111-f70afe6f691f
+# ╠═b1c04796-365a-473f-85b4-500d3a909ec2
 # ╟─6f8425ea-dbd8-4ec6-9b84-9588b34a11d5
 # ╠═541d7f06-e72b-430f-9d42-8de188863895
 # ╠═557f7bd2-cd07-45b9-b7a9-b685f307993f
@@ -303,6 +333,7 @@ The two methods do not have the same cost. We make a comparison without tracking
 # ╠═0cf28672-51b0-45d3-bcef-80d19cad5f66
 # ╠═383203cc-a3c7-4e51-81be-fe91b19c7223
 # ╠═46f7ab09-409e-40aa-a546-076f2604ff23
+# ╠═5893b976-bea0-47e4-9d1a-f2f71dc9847e
 # ╟─b05fa6a5-e744-4872-9351-375376612330
 # ╠═32b7bcd6-4d41-402c-90f0-c855ea02c6a5
 # ╠═8ad9f0b4-9f8b-4195-82de-20c614ad9aab
