@@ -124,3 +124,9 @@ function low_rank_trunc_rmz(v, m, n, k)
     X = ((F.Q[:, 1:(k+p)] * FS.U[:, 1:k]) * diagm(FS.S[1:k])) * FS.V[:, 1:k]';
     return reshape(X, m*n)
 end
+
+function low_rank_tucker_rmz(v, m, n, p, k)
+    X = low_rank_trunc_rmz(v, m, n * p, k)
+    X = low_rank_trunc_rmz(X, m, n * p, k)
+    return X
+end

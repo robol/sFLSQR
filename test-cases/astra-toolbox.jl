@@ -7,7 +7,7 @@ include("matrix-free.jl")
 
 function AstraCreate2DTestProblem(n, p, k)
 	vol_geom = astra.create_vol_geom(n, n)
-	proj_geom = astra.create_proj_geom("parallel", 1.0, p, 
+	proj_geom = astra.create_proj_geom("parallel", n / (p - 1.0), p, 
 		collect(range(0, π, k))
 	)
 	# We can use "cuda" to have the CUDA implementation?
@@ -28,7 +28,7 @@ end
 
 function AstraCreate2DGPUTestProblem(n, p, k)
 	vol_geom = astra.create_vol_geom(n, n)
-	proj_geom = astra.create_proj_geom("parallel", 1.0, p, 
+	proj_geom = astra.create_proj_geom("parallel", n / (p - 1.0), p, 
 		collect(range(0, π, k))
 	)
 	# We can use "cuda" to have the CUDA implementation?
@@ -49,7 +49,7 @@ end
 
 function AstraCreate3DGPUTestProblem(n, p1, p2, k)
 	local vol_geom = astra.create_vol_geom(n, n, n)
-	local proj_geom = astra.create_proj_geom("parallel3d", 1.0, 1.0, p1, p2,  
+	local proj_geom = astra.create_proj_geom("parallel3d", n / (p1 - 1.0), n / (p2 - 1.0), p1, p2,  
 		collect(range(0, π, k))
 	)
 	local proj_id = astra.create_projector("cuda3d", proj_geom, vol_geom)
