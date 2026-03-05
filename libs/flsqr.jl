@@ -1,22 +1,6 @@
 using IterativeSolvers
 using LinearAlgebra
 
-# function flsqr(A::AbstractMatrix, b; maxiter=1000, tol=1e-6, xtrunc = x -> x, btrunc = b -> b, verbose = false, log = false, xex = nothing)
-#     function handle(v, tflag)
-#         if tflag == "transp"
-#             return A' * v
-#         end
-#         if tflag == "notransp"
-#             return A * v
-#         end
-
-#         error("Unsupported tflag passed: should be either \"transp\" or \"notransp\"");
-#     end
-
-#     return flsqr(handle, b; maxiter=maxiter, tol=tol, xtrunc = xtrunc, btrunc = btrunc, 
-#         verbose = verbose, log = log, xex = xex)
-# end
-
 
 """
     flsqr(A, b; kwargs) -> x, [history]
@@ -42,7 +26,6 @@ using LinearAlgebra
     Convergence history, only returned if log is true.
 """
 function flsqr(A::AbstractMatrix, b::AbstractVector; maxiter=1000, tol=1e-6, xtrunc = x -> x, btrunc = b -> b, verbose = false, log = false, xex = nothing)
-    # m, n = size(A)
     m = length(b)
     
     # Step 1: Initialize variables
@@ -53,9 +36,10 @@ function flsqr(A::AbstractMatrix, b::AbstractVector; maxiter=1000, tol=1e-6, xtr
     W[:, 1] = b / norm(b)
     y = []
 
+    adjointA = A'
+
     # We perform the first step immediately to find out n
-    # z = A(W[:, 1], "transp")
-    z = A' * W[:, 1]
+    z = adjointA * W[:, 1]
     n = length(z)
 
     Z = zeros(n, maxiter)   
@@ -72,15 +56,15 @@ function flsqr(A::AbstractMatrix, b::AbstractVector; maxiter=1000, tol=1e-6, xtr
         # Step 2a: Apply A' to the last vector in W; at step 1, this has already been computed 
         # in the initialization phase.
         if iter > 1
-            # z = A(W[:, iter], "transp")
-            z = A' * W[:, iter]
+            z = adjointA * W[:, iter]
         end
 
         if log; history.mtvps+= 1; end
 
-        # Step 2b: Make it orthgonal against a selection of previous vectors
+        # Step 2b: Make it orthogonal against a selection of previous vectors
         for j in 1 : iter
-            z -= (Z[:, j]' * z) * Z[:, j]
+            s = dot(Z[:, j], z)
+            z -= s * Z[:, j]
         end
 
         # Step 2c: Truncation for the vector z, if necessary
@@ -91,14 +75,13 @@ function flsqr(A::AbstractMatrix, b::AbstractVector; maxiter=1000, tol=1e-6, xtr
         Z[:, iter] = z
 
         # Step 2e: Apply A to the last vector in Z
-        # w = A(Z[:, iter], "notransp")
-        w = A* Z[:, iter]
+        w = A * Z[:, iter]
 
         if log; history.mvps += 1; end
 
         # Step 2g: Reorthogonalize against a selection of previous vectors
         for j in 1 : iter
-            H[j,iter] = W[:, j]' * w
+            H[j,iter] = dot(W[:, j], w)
             w -= H[j,iter] * W[:, j]
         end
 
@@ -111,9 +94,8 @@ function flsqr(A::AbstractMatrix, b::AbstractVector; maxiter=1000, tol=1e-6, xtr
         # Step 2i: Update the basis W
         W[:, iter + 1] = w
        
-        # Step 2l: Compute the sketched least square solution at this iteration (FIXME: This is the 
-        # most expensive way of doing it, obviously)
-        sb = W[:, 1:iter+1]' * b
+        # Step 2l: Compute the sketched least square solution at this iteration
+        sb = zeros(iter+1); sb[1] = norm(b)
         y = H[1 : (iter + 1), 1:iter] \ sb;
         res[iter] = norm(sb - H[1:(iter+1), 1:iter] * y) # / norm(sb)
 
@@ -127,9 +109,6 @@ function flsqr(A::AbstractMatrix, b::AbstractVector; maxiter=1000, tol=1e-6, xtr
         if verbose
             println("Iteration $iter: residual = $(res[iter])")
         end
-
-        #println("Residual computed:")
-        #println(res[iter])
 
         if res[iter] < tol * norm(sb)
             if verbose

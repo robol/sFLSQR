@@ -12,7 +12,9 @@ function sflsmr(A::AbstractMatrix, b::AbstractVector, S; maxiter=1000, tol=1e-6,
     W[:, 1] = b / norm(b)
     y = []
 
-    z = A' * W[:, 1]
+    adjointA = A';
+
+    z = adjointA * W[:, 1]
     n = length(z)
 
     # Convergence related variables, needed only if log = true
@@ -53,7 +55,7 @@ function sflsmr(A::AbstractMatrix, b::AbstractVector, S; maxiter=1000, tol=1e-6,
 
         # Step 3b: Make it orthogonal against a selection of previous vectors
         for j in max(1, iter - korth) : iter
-            T[j,iter] = Z[:,j]' * z
+            T[j,iter] = dot(Z[:,j], z)
             z -= T[j,iter] * Z[:, j]
         end
 
@@ -72,7 +74,7 @@ function sflsmr(A::AbstractMatrix, b::AbstractVector, S; maxiter=1000, tol=1e-6,
 
         # Step 3h: Reorthogonalize against a selection of previous vectors
         for j in max(1, iter - korth) : iter
-            H[j,iter] = W[:, j]' * w
+            H[j,iter] = dot(W[:, j], w)
             w -= H[j,iter] * W[:, j]
         end
 
@@ -80,7 +82,7 @@ function sflsmr(A::AbstractMatrix, b::AbstractVector, S; maxiter=1000, tol=1e-6,
         # overflows / underflows.
         H[iter+1, iter] = norm(w)
         w = w / H[iter+1, iter]
-        z = A' * w
+        z = adjointA * w
 
         # # Step 3l: Update the basis W
         if iter < maxiter
@@ -178,15 +180,16 @@ function sflsqr(A::AbstractMatrix, b::AbstractVector, S; maxiter=1000, tol=1e-6,
 
     m = length(b)
 
+    adjointA = A';
+
     # Initialize variables
     W = zeros(m, maxiter)
-
 
     W[:, 1] = b / norm(b)
     y = []
 
     # z = A(W[:, 1], "transp")
-    z = A' * W[:, 1]
+    z = adjointA * W[:, 1]
     n = length(z)
 
     # Convergence related variables, needed only if log = true
@@ -219,7 +222,7 @@ function sflsqr(A::AbstractMatrix, b::AbstractVector, S; maxiter=1000, tol=1e-6,
 
         # Step 3b: Make it orthgonal against a selection of previous vectors
         for j in max(1, iter - korth) : iter
-            T[j,iter] = Z[:,j]' * z
+            T[j,iter] = dot(Z[:,j], z)
             z -= T[j,iter] * Z[:, j]
         end
 
@@ -241,7 +244,7 @@ function sflsqr(A::AbstractMatrix, b::AbstractVector, S; maxiter=1000, tol=1e-6,
 
         # Step 3h: Reorthogonalize against a selection of previous vectors
         for j in max(1, iter - korth) : iter
-            H[j,iter] = W[:, j]' * w
+            H[j,iter] = dot(W[:, j], w)
             w -= H[j,iter] * W[:, j]
         end
 
@@ -250,7 +253,7 @@ function sflsqr(A::AbstractMatrix, b::AbstractVector, S; maxiter=1000, tol=1e-6,
         H[iter+1, iter] = norm(w)
         w = w / H[iter+1, iter]
 
-        z = A' * w
+        z = adjointA * w
 
         # # Step 3l: Update the basis W
         if iter < maxiter
