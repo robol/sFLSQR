@@ -130,6 +130,7 @@ function sflsmr(A::AbstractMatrix, b::AbstractVector, S; maxiter=1000, tol=1e-6,
         history.data[:sresnorm] = res[1 : length(y)]
         history.data[:resnorm] = trueres[1 : length(y)]
         history.data[:sols] = sols[:, 1 : length(y)]
+        history.data[:basis] = Z[:, 1 : length(y)];
 
         if xex !== nothing
             history.data[:err] = err[1 : length(y)]
@@ -295,6 +296,7 @@ function sflsqr(A::AbstractMatrix, b::AbstractVector, S; maxiter=1000, tol=1e-6,
         history.data[:sresnorm] = res[1 : length(y)]
         history.data[:resnorm] = trueres[1 : length(y)]
         history.data[:sols] = sols[:, 1 : length(y)]
+        history.data[:basis] = Z[:, 1 : length(y)];
 
         if xex !== nothing
             history.data[:err] = err[1 : length(y)]
