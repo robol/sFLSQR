@@ -5,7 +5,8 @@ sketching for large scale least squares problems arising in inverse imaging.
 
 ## Browse the experiments on the web
 
-A public version of the experiments is available at [https://web.dm.unipi.it/~a019485/julia/sflsqr/](https://web.dm.unipi.it/~a019485/julia/sflsqr/). The notebooks can be downloaded and run locally for interactivity. 
+You can directly browser the notebooks from the Github web interface, clicking on the 
+*.ipynb files. 
 
 ## How to run
 
