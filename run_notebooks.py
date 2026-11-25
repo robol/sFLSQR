@@ -9,9 +9,9 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parent
 NOTEBOOKS = (
-    "01b-NoiseLevel-NewParameters.ipynb",
-    "02-ResidualBounds.ipynb",
-    "05-Deblurring-TV.ipynb",
+    "Paper-01-NoiseLevel.ipynb",
+    "06-ResidualBounds.ipynb",
+    "07-Deblurring-TV.ipynb",
     "08-LowRankInpainting-TwoBumps.ipynb",
 )
 

@@ -1,41 +1,56 @@
 # Sketched Flexible LSQR
 
-This repository contains the numerical experiments for sketched flexible LSQR and LSMR
-for least-squares problems arising in inverse imaging.
+Numerical experiments for sketched flexible LSQR and LSMR applied to least-squares
+problems arising in inverse imaging.
 
-## Revised manuscript
+## Revised manuscript experiments
 
-The experiments for the revised manuscript are in [`revision/`](revision/README.md).
-That directory contains four Julia notebooks, a pinned Julia 1.11.7 environment,
-a command-line runner, the supplied reference tables, and a numerical comparison script.
-See [`revision/README.md`](revision/README.md) for the active pgfplots file mapping,
-reproduction commands, measured-runtime caveat, and manuscript/setup discrepancies.
-Validation is partial, with unresolved differences in the artificial experiments; see
-[`revision/VALIDATION.md`](revision/VALIDATION.md).
+All notebooks, the pinned Julia environment, and the current code are in the repository
+root. The reference tables and validation notes remain in [`revision/`](revision/README.md).
 
-The original notebooks and solver files below remain unchanged. In particular,
-`Paper-03-AstraToolbox.ipynb` and `Paper-04-AstraToolbox-3D.ipynb` still generate the
-unchanged `astra_2D_*.dat` and `astra_3D_*.dat` tables.
+| Notebook | Experiment |
+| --- | --- |
+| [Paper-01-NoiseLevel.ipynb](Paper-01-NoiseLevel.ipynb) | Original notebook 01 updated with the revised 01b noise experiment |
+| [06-ResidualBounds.ipynb](06-ResidualBounds.ipynb) | Residual bounds versus iteration and singular-value decay |
+| [07-Deblurring-TV.ipynb](07-Deblurring-TV.ipynb) | TV preconditioning and basis conditioning |
+| [08-LowRankInpainting-TwoBumps.ipynb](08-LowRankInpainting-TwoBumps.ipynb) | Rank-2 deblurring and inpainting |
 
-## Original experiments
+The new implementations in `libs/` replace the old solver code. Problem helpers are in
+`test-cases/`. The original ASTRA notebook files remain unchanged and use these shared
+root libraries. No `_OLD.jl` implementations are retained.
 
-Browse the `Paper-*.ipynb` files directly on GitHub, or run them locally:
+Use Julia **1.11.7**. From the repository root:
 
-1. Install Julia.
-2. Install a Python virtual environment with Jupyter and ASTRA Toolbox (the latter is
-   needed only for the GPU tests):
+```sh
+julia --project=. -e 'using Pkg; Pkg.instantiate()'
+python3 run_notebooks.py
+python3 check_data.py --report comparison.json
+```
 
-   ```sh
-   python3 -mvenv .venv
-   . .venv/bin/activate
-   pip3 install jupyterlab astra-toolbox
-   ```
+Generated tables go to `data/` and figures to `images/`. The checker compares outputs
+with the supplied tables in `revision/reference/`. See [`revision/README.md`](revision/README.md)
+for the complete file mapping, source settings and manuscript discrepancies.
 
-3. Install the Julia kernel:
+**Validation is partial:** four tables passed, five artificial-problem tables have
+unresolved differences, and the low-rank run was stopped before completion. Details
+are in [`revision/VALIDATION.md`](revision/VALIDATION.md).
 
-   ```sh
-   julia -e 'import Pkg; Pkg.add("IJulia")'
-   ```
+## Interactive notebooks and CT requirements
 
-4. Start `jupyter notebook` at the repository root for the original notebooks;
-   use the `revision/` directory for the revised notebooks.
+Install the Julia Jupyter kernel:
+
+```sh
+julia -e 'import Pkg; Pkg.add("IJulia")'
+```
+
+Start Jupyter at the repository root and open a notebook with a fresh Julia kernel.
+The unchanged `Paper-03-AstraToolbox.ipynb` and `Paper-04-AstraToolbox-3D.ipynb` require
+ASTRA Toolbox with CUDA, along with their existing Julia/Python bridge dependencies.
+For the Python environment:
+
+```sh
+python3 -mvenv .venv
+. .venv/bin/activate
+pip3 install jupyterlab astra-toolbox
+jupyter notebook
+```

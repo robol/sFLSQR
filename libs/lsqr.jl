@@ -119,7 +119,8 @@ end
 function lsqr_method!(log::ConvergenceHistory, x, A, b;
     damp=0, atol=sqrt(eps(real(Adivtype(A,b)))), btol=sqrt(eps(real(Adivtype(A,b)))),
     conlim=real(one(Adivtype(A,b)))/sqrt(eps(real(Adivtype(A,b)))),
-    maxiter::Int=maximum(size(A)), verbose::Bool=false, xex::Vector=[]
+    maxiter::Int=maximum(size(A)), verbose::Bool=false, xex::Vector=[],
+    timings=nothing
     )
     verbose && @printf("=== lsqr ===\n%4s\t%7s\t\t%7s\t\t%7s\t\t%7s\n","iter","resnorm","anorm","cnorm","rnorm")
     # Sanity-checking
@@ -150,7 +151,9 @@ function lsqr_method!(log::ConvergenceHistory, x, A, b;
 
     # Set up the first vectors u and v for the bidiagonalization.
     # These satisfy  beta*u = b-A*x,  alpha*v = A'u.
+    t = _tic()
     u = b - A*x
+    _toc!(timings, :matvec, t)
     v = copy(x)
     beta = norm(u)
     alpha = zero(Tr)
@@ -158,7 +161,9 @@ function lsqr_method!(log::ConvergenceHistory, x, A, b;
     if beta > 0
         log.mtvps=1
         u .*= inv(beta)
+        t = _tic()
         mul!(v, adjointA, u)
+        _toc!(timings, :rmatvec, t)
         alpha = norm(v)
     end
     if alpha > 0
@@ -189,7 +194,9 @@ function lsqr_method!(log::ConvergenceHistory, x, A, b;
 
         # Note that the following three lines are a band aid for a GEMM: X: C := αAB + βC.
         # This is already supported in mul! for sparse and distributed matrices, but not yet dense
+        t = _tic()
         mul!(tmpm, A, v)
+        _toc!(timings, :matvec, t)
         u .= -alpha .* u .+ tmpm
         beta = norm(u)
         if beta > 0
@@ -198,7 +205,9 @@ function lsqr_method!(log::ConvergenceHistory, x, A, b;
             Anorm = sqrt(abs2(Anorm) + abs2(alpha) + abs2(beta) + dampsq)
             # Note that the following three lines are a band aid for a GEMM: X: C := αA'B + βC.
             # This is already supported in mul! for sparse and distributed matrices, but not yet dense
+            t = _tic()
             mul!(tmpn, adjointA, u)
+            _toc!(timings, :rmatvec, t)
             v .= -beta .* v .+ tmpn
             alpha  = norm(v)
             if alpha > 0
@@ -229,8 +238,8 @@ function lsqr_method!(log::ConvergenceHistory, x, A, b;
         t1      =   phi  /rho
         t2      = - theta/rho
 
-        x .+= t1*w
-        w = t2 .* w .+ v
+        x .+= t1 .* w          # in place (the original code allocated new vectors here)
+        w .= t2 .* w .+ v
         wrho .= w .* inv(rho)
         ddnorm += norm(wrho)
 

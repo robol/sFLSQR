@@ -130,3 +130,81 @@ function low_rank_tucker_rmz(v, m, n, p, k)
     X = low_rank_trunc_rmz(X, m, n * p, k)
     return X
 end
+
+# ---------------------------------------------------------------------------------------------
+# FFT-based implementation of the same blurring operators.
+#
+# blur_in(PSF, X) is the "valid" correlation of the N x N image X with the p x p PSF, and 
+# blur_out(PSF[end:-1:1, end:-1:1], B) is its exact adjoint (a "full" convolution with the PSF).
+# Both are computed here through zero-padded FFTs of size L >= N + p - 1, which gives the same
+# operators (up to rounding) at O(N^2 log N) cost instead of O(N^2 p^2).
+# ---------------------------------------------------------------------------------------------
+
+using FFTW
+
+"""
+    fft_blur_operators(PSF, N) -> forward, adjoint
+
+Return two functions: forward(X) == blur_in(PSF, X) for an N x N image X, and adjoint(B) == 
+blur_out(PSF[end:-1:1, end:-1:1], B) for an (N - p + 1) x (N - p + 1) image B, computed by FFTs.
+"""
+function fft_blur_operators(PSF::AbstractMatrix, N::Integer)
+    p = size(PSF, 1)
+    (size(PSF, 2) == p && isodd(p)) || error("Only square PSFs of odd size are supported")
+
+    L = nextprod([2, 3, 5, 7], N + p - 1)
+    plan = plan_rfft(zeros(L, L))
+    iplan = plan_irfft(plan * zeros(L, L), L)
+
+    pad = X -> begin
+        Y = zeros(L, L)
+        Y[1:size(X, 1), 1:size(X, 2)] .= X
+        Y
+    end
+
+    F_flip = plan * pad(PSF[end:-1:1, end:-1:1])   # correlation with PSF = convolution with flipped PSF
+    F_psf  = plan * pad(PSF)                        # adjoint: convolution with PSF
+
+    fwd_op = X -> (iplan * ((plan * pad(X)) .* F_flip))[p:N, p:N]
+    adj_op = B -> (iplan * ((plan * pad(B)) .* F_psf))[1:N, 1:N]
+
+    return fwd_op, adj_op
+end
+
+"""
+    blur_inpaint_operator(PSF, II, N; method = :direct) -> MatrixFreeOperator
+
+Blur (valid correlation with PSF) followed by setting to zero the entries II of the 
+(N - p + 1) x (N - p + 1) blurred image, as a matrix-free operator acting on vec(X), X of size 
+N x N. With method = :direct the original loop-based convolutions are used (as in the first 
+version of the paper); with method = :fft the same operator is applied through FFTs.
+"""
+function blur_inpaint_operator(PSF::AbstractMatrix, II::AbstractVector{<:Integer}, N::Integer; method = :direct)
+    p = size(PSF, 1)
+    nb = N - p + 1
+
+    if method == :direct
+        fwd = X -> blur_and_subsample(PSF, II, X)
+        adj = B -> blur_and_subsample_T(PSF, II, copy(B))
+    elseif method == :fft
+        F, Ft = fft_blur_operators(PSF, N)
+        fwd = X -> begin
+            B = F(X)
+            B[II] .= 0.0
+            B
+        end
+        adj = B -> begin
+            C = copy(B)
+            C[II] .= 0.0
+            Ft(C)
+        end
+    else
+        error("method must be either :direct or :fft")
+    end
+
+    return MatrixFreeOperator{Float64}(
+        nb^2, N^2,
+        x -> vec(fwd(reshape(convert(Vector{Float64}, x), N, N))),
+        y -> vec(adj(reshape(convert(Vector{Float64}, y), nb, nb)))
+    )
+end

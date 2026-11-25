@@ -5,18 +5,18 @@ problem tables have unresolved numerical differences, and the three low-rank tab
 were not checked after the run was stopped at the user's request. See
 [`VALIDATION.md`](VALIDATION.md) and [`validation.json`](validation.json).
 
-These four notebooks regenerate the **12 active `rev_*.dat` tables** in the attached
-`article_revised.tex`. References inside TeX `comment` environments and after unescaped
-`%` comments were excluded. All original files at the repository root, including
-`Paper-03-AstraToolbox.ipynb`, `Paper-04-AstraToolbox-3D.ipynb`, their solvers, and
-operators, are preserved. Those notebooks still generate the four active non-`rev_`
-ASTRA tables.
+The four notebooks in the repository root generate the **12 active `rev_*.dat` tables**
+in `article_revised.tex`. References inside TeX `comment` environments and after
+unescaped `%` comments were excluded. Notebook `Paper-01-NoiseLevel.ipynb` incorporates
+the revised 01b computation and retains the original explanation of the sketched
+least-squares problem. The original CT notebooks are unchanged; they now use the
+updated shared implementations in root `libs/` and `test-cases/`.
 
-| Notebook | Output tables in `data/` | Rows |
+| Notebook in repository root | Output tables in `data/` | Rows |
 | --- | --- | --- |
-| `01b-NoiseLevel-NewParameters.ipynb` | `rev_01b_noise_1_residuals.dat`, `rev_01b_noise_1_errors.dat`, `rev_01b_noise_10_residuals.dat`, `rev_01b_noise_10_errors.dat` | 100 each |
-| `02-ResidualBounds.ipynb` | `rev_02_bounds_iterations.dat`, `rev_02_bounds_rho.dat` | 20, 60 |
-| `05-Deblurring-TV.ipynb` | `rev_05_tv_residuals.dat`, `rev_05_tv_errors.dat`, `rev_05_cond_P.dat` | 50 each |
+| `Paper-01-NoiseLevel.ipynb` | `rev_01b_noise_1_residuals.dat`, `rev_01b_noise_1_errors.dat`, `rev_01b_noise_10_residuals.dat`, `rev_01b_noise_10_errors.dat` | 100 each |
+| `06-ResidualBounds.ipynb` | `rev_02_bounds_iterations.dat`, `rev_02_bounds_rho.dat` | 20, 60 |
+| `07-Deblurring-TV.ipynb` | `rev_05_tv_residuals.dat`, `rev_05_tv_errors.dat`, `rev_05_cond_P.dat` | 50 each |
 | `08-LowRankInpainting-TwoBumps.ipynb` | `rev_08_residuals.dat`, `rev_08_errors.dat`, `rev_08_times.dat` | 50, 50, 10 |
 
 The introduction's LSQR/FLSQR plots reuse the `rev_08_*` convergence tables; the two
@@ -26,7 +26,7 @@ experiments never read them. Their sole purpose is numerical verification.
 
 ## Run
 
-Use **Julia 1.11.7** and the supplied `Project.toml` / `Manifest.toml`. Different Julia
+Use **Julia 1.11.7** and the root `Project.toml` / `Manifest.toml`. Different Julia
 versions can change random streams and package or linear algebra behavior. The notebooks
 set BLAS threads to the counts recorded in the archive outputs: 1 for bounds, 7 for the
 other three experiments. Memory
@@ -34,7 +34,7 @@ requirements are several GB, especially for the 1024 by 1024 low-rank test, whic
 50 iterates and several bases. No GPU or ASTRA installation is needed for these four
 revision notebooks. The original CT notebooks retain their existing GPU requirements.
 
-From this directory:
+From the repository root:
 
 ```sh
 julia --project=. -e 'using Pkg; Pkg.instantiate()'
@@ -48,13 +48,13 @@ on execution errors and renders plots off screen. A custom executable and a subs
 be selected, for example:
 
 ```sh
-python3 run_notebooks.py --julia /path/to/julia 02-ResidualBounds.ipynb
+python3 run_notebooks.py --julia /path/to/julia 06-ResidualBounds.ipynb
 python3 check_data.py rev_02_bounds_iterations.dat rev_02_bounds_rho.dat
 ```
 
 Alternatively, install IJulia (`julia -e 'using Pkg; Pkg.add("IJulia")'`), start Jupyter
-from **this directory**, and run each notebook from a fresh kernel. Each notebook
-activates and instantiates this directory's project. Tables go to `data/`, figures to
+from **the repository root**, and run each notebook from a fresh kernel. Each notebook
+activates and instantiates the root project. Tables go to `data/`, figures to
 `images/`; copy the generated tables to the manuscript's pgfplots search directory.
 
 `check_data.py` checks filenames, column names and order, row counts, finite numbers,
@@ -80,8 +80,8 @@ A commit identifier was not available in the archive. Numerical solver and probl
 implementations and the generating cells were retained; the setup cells explicitly restore
 the archived BLAS thread counts. Stored notebook outputs were
 cleared; unused sketch statistics and the TV diagnostic/timing/scaling sections absent
-from active manuscript plots were omitted. The current solvers and their dependencies
-are isolated here so that the old CT experiments retain their original implementations.
+from active manuscript plots were omitted. The current solvers and problem helpers live in root `libs/` and `test-cases/`. The
+old solver implementations and the `_OLD.jl` variants have been removed.
 
 - **Noise:** seed 1; 1024 by 512 diagonal test matrix with singular values
   `1.1^(-(0:511))`; exact solution proportional to those singular values, normalized

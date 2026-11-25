@@ -3,14 +3,15 @@
 The four revised notebooks and the exact dependency manifest are committed for local
 review. **Exact regeneration of every supplied numerical table has not been established.**
 The run was stopped at the user's request; low-rank convergence and timing outputs
-were not produced. The original ASTRA notebooks and their root-level dependencies
-were left unchanged and were not rerun.
+were not produced. The original ASTRA notebooks were not rerun. The validation below predates the
+requested layout update: the new solvers and helpers have since replaced the old
+root-level dependencies. The ASTRA notebook files themselves remain unchanged.
 
 ## Completed comparisons
 
 Tests used Julia 1.11.7 on Linux x86_64, an AMD EPYC 9V74 with 9 visible virtual cores,
 and OpenBLAS 0.3.27 (ILP64, dynamically selected Cooperlake kernel). There was one Julia
-thread. The notebook setup restores the BLAS thread counts recorded in the supplied
+thread. The root notebook setup restores the BLAS thread counts recorded in the supplied
 archive outputs: 1 for bounds, 7 for noise, TV and low-rank.
 
 The comparison checks every entry, with `rtol=1e-8`, `atol=1e-10`:
@@ -77,3 +78,15 @@ comparison and measured timing run were not completed before interruption.
 Run locally with the commands in `README.md`; `check_data.py` will continue to exit
 nonzero for missing or mismatching outputs. The experiments never load reference
 values to manufacture the regenerated tables.
+
+## Repository layout update
+
+The notebooks and project environment now live at the repository root. The revised
+01b computation is merged into `Paper-01-NoiseLevel.ipynb`; the bounds and TV notebooks
+are named `06-ResidualBounds.ipynb` and `07-Deblurring-TV.ipynb`. The two-bump notebook
+keeps its name. New solver and problem-helper implementations replace the old root
+code. References remain in `revision/reference/`. This move did not change numerical
+computation cells or the supplied reference data, and no numerical experiments were rerun for this layout update. Notebook computation
+cells were compared with the archive, Julia syntax was parsed, Python scripts were
+compiled, and a runner dry-run verified all four root paths and the root project.
+The relocated checker also passed its reference-against-reference smoke check.

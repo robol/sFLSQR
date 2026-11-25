@@ -1,2 +1,5 @@
 images/*.png
 data/
+.run-*.jl
+__pycache__/
+comparison.json

@@ -152,8 +152,9 @@
     "blas": "OpenBLAS 0.3.27, ILP64, Cooperlake kernel",
     "julia_threads": 1,
     "blas_threads": {
-      "02-ResidualBounds.ipynb": 1,
+      "06-ResidualBounds.ipynb": 1,
       "other_notebooks": 7
     }
-  }
+  },
+  "layout_note": "Recorded before the root layout update; numerical computation cells are unchanged."
 }

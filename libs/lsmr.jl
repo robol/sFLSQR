@@ -88,7 +88,8 @@ end
 function lsmr_method!(log::ConvergenceHistory, x, A, b, v, h, hbar;
     atol::Number = 1e-6, btol::Number = 1e-6, conlim::Number = 1e8,
     maxiter::Int = maximum(size(A)), λ::Number = 0,
-    verbose::Bool=false,xex::Vector=[]
+    verbose::Bool=false,xex::Vector=[],
+    timings=nothing
     )
     verbose && @printf("=== lsmr ===\n%4s\t%7s\t\t%7s\t\t%7s\n","iter","anorm","cnorm","rnorm")
 
@@ -109,13 +110,17 @@ function lsmr_method!(log::ConvergenceHistory, x, A, b, v, h, hbar;
     # form the first vectors u and v (satisfy  β*u = b,  α*v = A'u)
     tmp_u = similar(b)
     tmp_v = similar(v)
+    t = _tic()
     mul!(tmp_u, A, x)
+    _toc!(timings, :matvec, t)
     b .-= tmp_u
     u = b
     β = norm(u)
     u .*= inv(β)
     adjointA = adjoint(A)
+    t = _tic()
     mul!(v, adjointA, u)
+    _toc!(timings, :rmatvec, t)
     α = norm(v)
     v .*= inv(α)
 
@@ -163,13 +168,17 @@ function lsmr_method!(log::ConvergenceHistory, x, A, b, v, h, hbar;
         while iter < maxiter
             IterativeSolvers.nextiter!(log,mvps=1)
             iter += 1
+            t = _tic()
             mul!(tmp_u, A, v)
+            _toc!(timings, :matvec, t)
             u .= tmp_u .+ u .* -α
             β = norm(u)
             if β > 0
                 log.mtvps+=1
                 u .*= inv(β)
+                t = _tic()
                 mul!(tmp_v, adjointA, u)
+                _toc!(timings, :rmatvec, t)
                 v .= tmp_v .+ v .* -β
                 α = norm(v)
                 v .*= inv(α)

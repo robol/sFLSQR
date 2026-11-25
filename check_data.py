@@ -18,7 +18,7 @@ def read_table(path):
 
 
 def compare(name, actual_dir, rtol, atol):
-    header, expected = read_table(ROOT / "reference" / name)
+    header, expected = read_table(ROOT / "revision" / "reference" / name)
     result = {"file": name, "status": "FAIL"}
     path = actual_dir / name
     if not path.exists():
@@ -68,7 +68,7 @@ def main():
     parser.add_argument("--report", type=Path, help="write a JSON comparison report")
     parser.add_argument("files", nargs="*", help="table basenames; default: all active revision tables")
     args = parser.parse_args()
-    active = {p.name for p in (ROOT / "reference").glob("*.dat")}
+    active = {p.name for p in (ROOT / "revision" / "reference").glob("*.dat")}
     names = args.files or sorted(active)
     if set(names) - active:
         parser.error("only active revision table basenames are accepted")
