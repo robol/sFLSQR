@@ -83,8 +83,8 @@ values to manufacture the regenerated tables.
 
 The notebooks and project environment now live at the repository root. The revised
 01b computation is merged into `Paper-01-NoiseLevel.ipynb`; the bounds and TV notebooks
-are named `06-ResidualBounds.ipynb` and `07-Deblurring-TV.ipynb`. The two-bump notebook
-keeps its name. New solver and problem-helper implementations replace the old root
+are named `Paper-06-ResidualBounds.ipynb` and `Paper-07-Deblurring-TV.ipynb`. The two-bump notebook
+is named `Paper-08-LowRankInpainting-TwoBumps.ipynb`. New solver and problem-helper implementations replace the old root
 code. References remain in `revision/reference/`. This move did not change numerical
 computation cells or the supplied reference data, and no numerical experiments were rerun for this layout update. Notebook computation
 cells were compared with the archive, Julia syntax was parsed, Python scripts were

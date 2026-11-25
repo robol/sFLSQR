@@ -11,9 +11,9 @@ root. The reference tables and validation notes remain in [`revision/`](revision
 | Notebook | Experiment |
 | --- | --- |
 | [Paper-01-NoiseLevel.ipynb](Paper-01-NoiseLevel.ipynb) | Original notebook 01 updated with the revised 01b noise experiment |
-| [06-ResidualBounds.ipynb](06-ResidualBounds.ipynb) | Residual bounds versus iteration and singular-value decay |
-| [07-Deblurring-TV.ipynb](07-Deblurring-TV.ipynb) | TV preconditioning and basis conditioning |
-| [08-LowRankInpainting-TwoBumps.ipynb](08-LowRankInpainting-TwoBumps.ipynb) | Rank-2 deblurring and inpainting |
+| [Paper-06-ResidualBounds.ipynb](Paper-06-ResidualBounds.ipynb) | Residual bounds versus iteration and singular-value decay |
+| [Paper-07-Deblurring-TV.ipynb](Paper-07-Deblurring-TV.ipynb) | TV preconditioning and basis conditioning |
+| [Paper-08-LowRankInpainting-TwoBumps.ipynb](Paper-08-LowRankInpainting-TwoBumps.ipynb) | Rank-2 deblurring and inpainting |
 
 The new implementations in `libs/` replace the old solver code. Problem helpers are in
 `test-cases/`. The original ASTRA notebook files remain unchanged and use these shared
@@ -26,6 +26,18 @@ julia --project=. -e 'using Pkg; Pkg.instantiate()'
 python3 run_notebooks.py
 python3 check_data.py --report comparison.json
 ```
+
+To execute **all** `Paper-NN-*.ipynb` notebooks, including the original CT experiments,
+and save their outputs in place, run:
+
+```sh
+./run-all-tests.sh
+```
+
+This requires Jupyter/nbconvert and the dependencies of every notebook, including CUDA
+and ASTRA for the CT experiments. The script runs from the repository root even when
+invoked elsewhere, allows experiments to complete without a cell timeout, and stops
+on the first execution error. `run_notebooks.py` runs only the four revised experiments.
 
 Generated tables go to `data/` and figures to `images/`. The checker compares outputs
 with the supplied tables in `revision/reference/`. See [`revision/README.md`](revision/README.md)

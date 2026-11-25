@@ -15,9 +15,9 @@ updated shared implementations in root `libs/` and `test-cases/`.
 | Notebook in repository root | Output tables in `data/` | Rows |
 | --- | --- | --- |
 | `Paper-01-NoiseLevel.ipynb` | `rev_01b_noise_1_residuals.dat`, `rev_01b_noise_1_errors.dat`, `rev_01b_noise_10_residuals.dat`, `rev_01b_noise_10_errors.dat` | 100 each |
-| `06-ResidualBounds.ipynb` | `rev_02_bounds_iterations.dat`, `rev_02_bounds_rho.dat` | 20, 60 |
-| `07-Deblurring-TV.ipynb` | `rev_05_tv_residuals.dat`, `rev_05_tv_errors.dat`, `rev_05_cond_P.dat` | 50 each |
-| `08-LowRankInpainting-TwoBumps.ipynb` | `rev_08_residuals.dat`, `rev_08_errors.dat`, `rev_08_times.dat` | 50, 50, 10 |
+| `Paper-06-ResidualBounds.ipynb` | `rev_02_bounds_iterations.dat`, `rev_02_bounds_rho.dat` | 20, 60 |
+| `Paper-07-Deblurring-TV.ipynb` | `rev_05_tv_residuals.dat`, `rev_05_tv_errors.dat`, `rev_05_cond_P.dat` | 50 each |
+| `Paper-08-LowRankInpainting-TwoBumps.ipynb` | `rev_08_residuals.dat`, `rev_08_errors.dat`, `rev_08_times.dat` | 50, 50, 10 |
 
 The introduction's LSQR/FLSQR plots reuse the `rev_08_*` convergence tables; the two
 noise-level comparisons reuse the same four `rev_01b_*` tables. The files in
@@ -48,7 +48,7 @@ on execution errors and renders plots off screen. A custom executable and a subs
 be selected, for example:
 
 ```sh
-python3 run_notebooks.py --julia /path/to/julia 06-ResidualBounds.ipynb
+python3 run_notebooks.py --julia /path/to/julia Paper-06-ResidualBounds.ipynb
 python3 check_data.py rev_02_bounds_iterations.dat rev_02_bounds_rho.dat
 ```
 
