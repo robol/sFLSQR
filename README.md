@@ -35,7 +35,9 @@ and save their outputs in place, run:
 ```
 
 This requires Jupyter/nbconvert and the dependencies of every notebook, including CUDA
-and ASTRA for the CT experiments. The script runs from the repository root even when
+and ASTRA for the CT experiments. Before starting Jupyter kernels, the script installs
+the pinned root dependencies with `Pkg.instantiate()`: kernel initialization runs
+before any notebook setup cell. It runs from the repository root even when
 invoked elsewhere, allows experiments to complete without a cell timeout, and stops
 on the first execution error. `run_notebooks.py` runs only the four revised experiments.
 
@@ -54,6 +56,23 @@ Install the Julia Jupyter kernel:
 ```sh
 julia -e 'import Pkg; Pkg.add("IJulia")'
 ```
+
+If kernel startup reports a missing Julia dependency such as `JLLWrappers`, instantiate
+the project **before** launching Jupyter:
+
+```sh
+julia --startup-file=no --project=. -e 'using Pkg; Pkg.instantiate(; allow_autoprecomp=false)'
+```
+
+If IJulia still fails, check its base Julia 1.11 environment separately:
+
+```sh
+julia --startup-file=no --project=@v1.11 -e 'using Pkg; Pkg.instantiate(); using IJulia'
+```
+
+IJulia is installed in the base environment, while the experiments use the root project.
+Use Julia 1.11.7 for both commands and inspect the first error in the output, before the
+final `Failed to precompile IJulia` summary.
 
 Start Jupyter at the repository root and open a notebook with a fresh Julia kernel.
 The unchanged `Paper-03-AstraToolbox.ipynb` and `Paper-04-AstraToolbox-3D.ipynb` require
