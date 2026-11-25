@@ -99,3 +99,20 @@ python3 -mvenv .venv
 pip3 install jupyterlab astra-toolbox
 jupyter notebook
 ```
+
+## ASTRA and recent SciPy versions
+
+Older ASTRA `OpTomo` implementations do not initialize the array-namespace state
+required by SciPy 1.18's `LinearOperator` products. A symptom is
+`AttributeError: 'OpTomo' object has no attribute '_xp'` during sinogram construction.
+The Julia wrapper in `test-cases/astra-toolbox.jl` calls ASTRA's public `FP` and `BP`
+methods directly for forward and backprojection in all three constructors. These are
+the same routines used by ASTRA's original vector products, with the same Float32
+conversion and flattening; projector geometry and CUDA algorithms are unchanged.
+Restart the Julia notebook kernel after updating the wrapper and rerun its setup.
+
+Compatibility checks reproduced the error using ASTRA 2.5.0's released operator code
+with SciPy 1.18.0 and a small deterministic projection backend. Direct FP/BP products
+matched the SciPy 1.17.0 baseline exactly for the CPU-2D, CUDA-2D and CUDA-3D dispatch
+paths in that test. The Julia wrapper passed a syntax check. Actual CUDA projection
+and full CT convergence histories still require validation on a GPU system.

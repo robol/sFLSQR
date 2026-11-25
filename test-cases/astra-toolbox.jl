@@ -5,6 +5,12 @@ astra = pyimport("astra")
 
 include("matrix-free.jl")
 
+# Use the same FP/BP routines as OpTomo's vector products directly. Older
+# OpTomo subclasses omit LinearOperator initialization required by SciPy 1.18.
+# Keep the result as a Python object until ravel(), then let PyCall convert it.
+_astra_forward(op, x) = pycall(op.FP, PyObject, x).ravel()
+_astra_backward(op, x) = pycall(op.BP, PyObject, x).ravel()
+
 function AstraCreate2DTestProblem(n, p, k)
 	vol_geom = astra.create_vol_geom(n, n)
 	proj_geom = astra.create_proj_geom("parallel", n / (p - 1.0), p, 
@@ -19,7 +25,7 @@ function AstraCreate2DTestProblem(n, p, k)
 
 	# Linear operator
 	A_astra_op = astra.OpTomo(proj_id)
-	A_astra = MatrixFreeOperator{Float32}(p*k, length(P), x -> (A_astra_op*x).ravel(), x -> (A_astra_op.T * x).ravel())
+	A_astra = MatrixFreeOperator{Float32}(p*k, length(P), x -> _astra_forward(A_astra_op, x), x -> _astra_backward(A_astra_op, x))
 	sinogram = A_astra * reshape(P, length(P))
 
 	return (A_astra, P, sinogram)
@@ -40,7 +46,7 @@ function AstraCreate2DGPUTestProblem(n, p, k)
 
 	# Linear operator
 	A_astra_op = astra.OpTomo(proj_id)
-	A_astra = MatrixFreeOperator{Float32}(p*k, length(P), x -> (A_astra_op*x).ravel(), x -> (A_astra_op.T * x).ravel())
+	A_astra = MatrixFreeOperator{Float32}(p*k, length(P), x -> _astra_forward(A_astra_op, x), x -> _astra_backward(A_astra_op, x))
 	sinogram = A_astra * reshape(P, length(P))
 
 	return (A_astra, P, sinogram)
@@ -59,11 +65,11 @@ function AstraCreate3DGPUTestProblem(n, p1, p2, k)
 
 	A_astra = astra.OpTomo(proj_id)
 
-	sino = A_astra * reshape(P, length(P))
-	sino = sino.ravel()
+	sino = _astra_forward(A_astra, reshape(P, length(P)))
 	sino = reshape(sino, (p1,p2,k))
 
-	A_astra_mfo = MatrixFreeOperator{Float32}(length(sino), length(P), x -> (A_astra*x).ravel(), x -> (A_astra.T * x).ravel())
+	A_astra_mfo = MatrixFreeOperator{Float32}(length(sino), length(P), x -> _astra_forward(A_astra, x), x -> _astra_backward(A_astra, x))
 
 	return (A_astra_mfo, P, sino)
 end
+
