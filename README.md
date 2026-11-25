@@ -36,8 +36,11 @@ and save their outputs in place, run:
 
 This requires Jupyter/nbconvert and the dependencies of every notebook, including CUDA
 and ASTRA for the CT experiments. Before starting Jupyter kernels, the script installs
-the pinned root dependencies with `Pkg.instantiate()`: kernel initialization runs
-before any notebook setup cell. It runs from the repository root even when
+the pinned root dependencies with `Pkg.instantiate()` and loads IJulia directly:
+kernel initialization runs before any notebook setup cell. The IJulia check defaults
+to one precompilation task, runs outside Jupyter's startup handshake, and exposes Julia
+errors before nbconvert starts. The kernel startup allowance is 600 seconds, separate
+from the unlimited cell runtime. The script runs from the repository root even when
 invoked elsewhere, allows experiments to complete without a cell timeout, and stops
 on the first execution error. `run_notebooks.py` runs only the four revised experiments.
 
@@ -63,6 +66,17 @@ the project **before** launching Jupyter:
 ```sh
 julia --startup-file=no --project=. -e 'using Pkg; Pkg.instantiate(; allow_autoprecomp=false)'
 ```
+
+If the log stops at `Precompiling IJulia` and then reports `Kernel died before replying
+to kernel_info`, load IJulia directly from the repository directory:
+
+```sh
+JULIA_NUM_PRECOMPILE_TASKS=1 julia --startup-file=no --project=. -e 'using IJulia; println("IJulia loaded successfully.")'
+```
+
+This compiles the kernel package outside Jupyter's startup handshake. If it succeeds,
+rerun `./run-all-tests.sh`. If it fails, the direct Julia output and exit status are
+the useful diagnostics; the Jupyter message alone does not establish the cause.
 
 If IJulia still fails, check its base Julia 1.11 environment separately:
 
