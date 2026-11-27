@@ -1,5 +1,0 @@
-data/
-images/
-.run-*.jl
-__pycache__/
-comparison.json
