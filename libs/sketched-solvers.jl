@@ -11,6 +11,10 @@ export sflsqr, sflsmr
 # The new vector A' w_k is orthogonalized against the last korth vectors p_j *before* the
 # application of τ, as in the flexible Golub-Kahan factorization, so that the relations (2.7)
 # hold with banded T and H.
+# At iteration k, these two orthogonalization loops use min(korth, k - 1) and
+# min(korth + 1, k) projection dot products, respectively, plus two vector norm evaluations.
+# For k > korth, this is 2 korth + 1 projection dot products plus two norms. This count
+# excludes norms in the stopping test and work inside τ, sketching, and the projected solve.
 #
 #  - xtrunc_update = nothing, or a function (x, iter) -> τ_new. If provided, it is called at the
 #    end of each iteration with the current approximate solution x_k = Z_k y_k, and the returned
@@ -36,6 +40,14 @@ export sflsqr, sflsmr
     process with partial orthogonalization. S acts on vectors of length n = size(A, 2): it can
     be a matrix, a function, or one of :countsketch, :gaussian, :rademacher (with 2 maxiter + 1
     rows). See sflsqr for the other keyword arguments.
+
+    The relative convergence test is ||S A^T (b - A x_k)||_2 < tol * ||S A^T b||_2.
+    Set tol = 0 to disable this test. With log = true, history.data[:sresnorm] contains
+    the absolute sketched normal-residual norms, and history.data[:resnorm] contains
+    the explicitly computed data-space residual norms ||b - A x_k||_2. The discrepancy
+    principle uses the latter with the noise norm δe and threshold η * δe. Its diagnostic
+    is separate from the sketched normal-residual convergence test. For an unmatched
+    backprojector, A^T in the sketched test denotes the supplied adjoint action.
 """
 function sflsmr(A::AbstractMatrix, b::AbstractVector, S; maxiter=1000, tol=1e-6, korth = 2, xtrunc = x -> x,
                 xtrunc_update = nothing, timings = nothing,
@@ -73,6 +85,7 @@ function sflsmr(A::AbstractMatrix, b::AbstractVector, S; maxiter=1000, tol=1e-6,
     Sop = generateSketch(S, maxiter, n)
     nrm_b = norm(b)
     sb = Sop(z) * nrm_b
+    nrm_sb = norm(sb)
     _toc!(timings, :sketch, t)
 
     mS = length(sb)
@@ -183,12 +196,12 @@ function sflsmr(A::AbstractMatrix, b::AbstractVector, S; maxiter=1000, tol=1e-6,
         _push_cumtime!(timings, t_start)
 
         if verbose
-            println("Iteration $iter: residual = $(res[iter])")
+            println("Iteration $iter: sketched normal residual = $(res[iter])")
         end
 
-        if res[iter] < tol
+        if res[iter] < tol * nrm_sb
             if verbose
-                println("Converged at iteration $iter with residual $(res[iter])")
+                println("Converged at iteration $iter with sketched normal residual $(res[iter])")
             end
 
             if log; history.isconverged = true; end
@@ -243,7 +256,8 @@ end
     Maximum number of iterations (default is 1000).
 
 - tol : float, optional
-    Tolerance for convergence (default is 1e-6).
+    Relative tolerance for ||S (b - A x_k)||_2 < tol * ||S b||_2 (default is 1e-6).
+    Set tol = 0 to disable this test.
 
 - korth, xtrunc, xtrunc_update, timings: see the comment at the top of this file.
 
@@ -253,7 +267,9 @@ end
     The solution to the least squares problem.
 
 - history: ConvergenceHistory
-    Convergence history, only returned if log is true.
+    Convergence history, only returned if log is true. history.data[:sresnorm] stores
+    absolute sketched residual norms ||S (b - A x_k)||_2, and history.data[:resnorm]
+    stores explicitly computed data-space residual norms ||b - A x_k||_2.
 """
 function sflsqr(A::AbstractMatrix, b::AbstractVector, S; maxiter=1000, tol=1e-6, korth = 2, xtrunc = x -> x,
                 xtrunc_update = nothing, timings = nothing,
@@ -291,6 +307,7 @@ function sflsqr(A::AbstractMatrix, b::AbstractVector, S; maxiter=1000, tol=1e-6,
     t = _tic()
     Sop = generateSketch(S, maxiter, m)
     sb = Sop(b)
+    nrm_sb = norm(sb)
     _toc!(timings, :sketch, t)
     mS = length(sb)
 
@@ -364,7 +381,7 @@ function sflsqr(A::AbstractMatrix, b::AbstractVector, S; maxiter=1000, tol=1e-6,
         t = _tic()
         sAZk = sAZ[:, 1:iter]
         y = sAZk \ sb;
-        res[iter] = norm(sb - sAZk * y) # / nrm_sb
+        res[iter] = norm(sb - sAZk * y)
         _toc!(timings, :lssolve, t)
 
         if log || xtrunc_update !== nothing
@@ -395,12 +412,12 @@ function sflsqr(A::AbstractMatrix, b::AbstractVector, S; maxiter=1000, tol=1e-6,
         _push_cumtime!(timings, t_start)
 
         if verbose
-            println("Iteration $iter: residual = $(res[iter])")
+            println("Iteration $iter: sketched residual = $(res[iter])")
         end
 
-        if res[iter] < tol
+        if res[iter] < tol * nrm_sb
             if verbose
-                println("Converged at iteration $iter with residual $(res[iter])")
+                println("Converged at iteration $iter with sketched residual $(res[iter])")
             end
 
             if log; history.isconverged = true; end

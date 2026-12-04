@@ -15,6 +15,11 @@ lsmr_full(A, b; maxiter, kwargs...) = lsmr_xex(A, b; maxiter = maxiter, atol = 0
     dp_stop(resnorm, δ; η = 1.01)
 
 First iteration k with resnorm[k] ≤ η δ (discrepancy principle), or nothing if never satisfied.
+For sflsqr and sflsmr with log = true, pass history.data[:resnorm], the explicitly computed
+data-space residual norms ||b - A x_k||₂, and δ = ||e||₂. Keep residuals and δ in the same
+units if normalizing them. In sflsmr, history.data[:sresnorm] contains sketched normal-residual
+norms ||S A' (b - A x_k)||₂; those are used by its relative tol test. The DP decision uses
+the data-space residual. This helper selects an iteration from a recorded history after a run.
 """
 dp_stop(resnorm, δ; η = 1.01) = findfirst(r -> r <= η * δ, resnorm)
 

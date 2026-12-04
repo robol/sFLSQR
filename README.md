@@ -22,6 +22,57 @@ on the first execution error.
 
 Generated tables go to `data/` and figures to `images/`. 
 
+## Convergence tests and discrepancy principle
+
+The `tol` keyword in `sflsqr` and `sflsmr` is relative to the norm of the sketched
+right-hand side, matching Algorithms 2.1 and 2.2 of the manuscript.
+
+| Solver | Convergence test |
+|---|---|
+| `sflsqr` | `norm(S * (b - A*x_k)) < tol * norm(S*b)` |
+| `sflsmr` | `norm(S * A' * (b - A*x_k)) < tol * norm(S*A'*b)` |
+
+Set `tol = 0` to disable these tests for fixed-iteration experiments. The stored
+residual histories remain absolute norms. With `log = true`, `history.data[:sresnorm]`
+stores the sketched quantity used by the solver, and `history.data[:resnorm]` stores
+the explicitly computed data-space residual `norm(b - A*x_k)` in both solvers.
+For unmatched transposes, `A'` denotes the backprojector supplied by the operator.
+
+The data-space discrepancy principle selects the first iteration with
+`norm(b - A*x_k) <= η * δe`, where `δe = norm(e)` is the noise norm. For sFLSMR,
+use the data-space history for this decision. Its sketched normal-residual
+convergence test controls a different quantity. For example, after loading
+`test-cases/experiment-helpers.jl`, select a DP iterate from a fixed-iteration run
+using
+
+```julia
+x, history = sflsmr(A, b, S; maxiter = 50, tol = 0, log = true)
+k_dp = dp_stop(history.data[:resnorm], δe; η = 1.01)
+x_dp = k_dp === nothing ? nothing : history.data[:sols][:, k_dp]
+```
+
+When using normalized residuals, divide `δe` by the same normalization factor.
+
+## Partial orthogonalization cost
+
+At iteration `k`, the two partial orthogonalization loops use
+`min(ℓ, k - 1) + min(ℓ + 1, k)` projection dot products and two vector norm
+evaluations. At an interior iteration `k > ℓ`, this is **2ℓ + 1 projection dot
+products plus two norms**. The count excludes work inside the flexibility
+operator, sketching, the projected solve, and convergence diagnostics.
+
+The corresponding manuscript cost statement should list a product with `A`, a
+product with the supplied adjoint, **2ℓ + 1 projection dot products plus two vector
+norm evaluations**, and the sketching of a vector. The manuscript source is
+maintained separately from this repository.
+
+Run the focused convergence and discrepancy-principle regression checks after
+instantiating the project with
+
+```sh
+julia --project=. test/runtests.jl
+```
+
 ## Interactive notebooks and CT requirements
 
 Install the Julia Jupyter kernel:
