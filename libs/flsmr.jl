@@ -32,29 +32,37 @@ using LinearAlgebra
 function flsmr(A::AbstractMatrix, b::AbstractVector; maxiter=1000, tol=1e-6, xtrunc = x -> x,
                xtrunc_update = nothing, timings = nothing,
                verbose = false, log = false, xex = nothing)
+    F = _worktype(A, b)
+    tol = F(tol)
+    maxiter >= 0 || throw(ArgumentError("maxiter must be nonnegative"))
+    length(b) == size(A, 1) || throw(DimensionMismatch("incompatible right-hand side"))
+    if iszero(norm(b)) || maxiter == 0
+        return _empty_flexible_result(A, b, log, xex; reason = iszero(norm(b)) ? :zero_rhs : :maxiter)
+    end
     t_start = _tic()
     m = length(b)
     β = norm(b)
 
-    W = zeros(m, maxiter+1)
-    res = zeros(maxiter)
-    trueres = zeros(maxiter)
-    err = zeros(maxiter)
+    W = zeros(F, m, maxiter+1)
+    res = zeros(F, maxiter)
+    trueres = zeros(F, maxiter)
+    err = zeros(F, maxiter)
     W[:, 1] = b / β
-    y = Float64[]
+    y = F[]
 
     adjointA = A'
 
     # First vector p_1 = A' w_1 / ||A' w_1||
     t = _tic()
-    z = convert(Vector{Float64}, adjointA * W[:, 1])
+    z = convert(Vector{F}, adjointA * W[:, 1])
     _toc!(timings, :rmatvec, t)
     n = length(z)
+    iszero(norm(z)) && return _empty_flexible_result(A, b, log, xex; reason = :stationary)
 
-    Z = zeros(n, maxiter)
-    P = zeros(n, maxiter + 1)
-    H = zeros(maxiter + 1, maxiter)
-    T = zeros(maxiter + 1, maxiter + 1)
+    Z = zeros(F, n, maxiter)
+    P = zeros(F, n, maxiter + 1)
+    H = zeros(F, maxiter + 1, maxiter)
+    T = zeros(F, maxiter + 1, maxiter + 1)
 
     t = _tic()
     T[1, 1] = norm(z)
@@ -62,7 +70,7 @@ function flsmr(A::AbstractMatrix, b::AbstractVector; maxiter=1000, tol=1e-6, xtr
     _toc!(timings, :orth, t)
 
     if log
-        sols = zeros(n, maxiter)
+        sols = zeros(F, n, maxiter)
     end
 
     history = ConvergenceHistory()
@@ -72,42 +80,62 @@ function flsmr(A::AbstractMatrix, b::AbstractVector; maxiter=1000, tol=1e-6, xtr
 
         # Apply τ to p_k (and normalize)
         t = _tic()
-        z = xtrunc(P[:, iter])
+        z = Vector{F}(xtrunc(P[:, iter]))
+        if iszero(norm(z))
+            history.data[:breakdown] = :zero_direction
+            _toc!(timings, :tau, t)
+            break
+        end
         z = z / norm(z)
         _toc!(timings, :tau, t)
         Z[:, iter] = z
 
         # w = A z_k, orthogonalized against all the previous w_j
         t = _tic()
-        w = convert(Vector{Float64}, A * z)
+        w = convert(Vector{F}, A * z)
         _toc!(timings, :matvec, t)
         if log; history.mvps += 1; end
 
+        wscale = zero(F)
         t = _tic()
         for j in 1 : iter
             wj = view(W, :, j)
             H[j, iter] = dot(wj, w)
+            wscale += abs(H[j, iter])
             axpy!(-H[j, iter], wj, w)
         end
         H[iter+1, iter] = norm(w)
-        w ./= H[iter+1, iter]
+        wbreak = _breakdown(H[iter+1, iter], wscale)
+        if wbreak
+            H[iter+1, iter] = zero(F)
+            fill!(w, zero(F))
+        else
+            w ./= H[iter+1, iter]
+        end
         W[:, iter + 1] = w
         _toc!(timings, :orth, t)
 
         # A' w_{k+1}, orthogonalized against all the previous p_j: gives the column k+1 of T
         # and the vector p_{k+1} used at the next iteration
         t = _tic()
-        z = convert(Vector{Float64}, adjointA * w)
+        z = wbreak ? zeros(F, n) : convert(Vector{F}, adjointA * w)
         _toc!(timings, :rmatvec, t)
 
         t = _tic()
+        pscale = zero(F)
         for j in 1 : iter
             pj = view(P, :, j)
             T[j, iter+1] = dot(pj, z)
+            pscale += abs(T[j, iter+1])
             axpy!(-T[j, iter+1], pj, z)
         end
         T[iter+1, iter+1] = norm(z)
-        P[:, iter+1] = z / T[iter+1, iter+1]
+        pbreak = _breakdown(T[iter+1, iter+1], pscale)
+        if pbreak
+            T[iter+1, iter+1] = zero(F)
+        else
+            P[:, iter+1] = z / T[iter+1, iter+1]
+        end
         _toc!(timings, :orth, t)
 
         # Projected problem: min || T_{k+1} (β e_1 - H_{k+1,k} y) ||
@@ -115,7 +143,7 @@ function flsmr(A::AbstractMatrix, b::AbstractVector; maxiter=1000, tol=1e-6, xtr
         Tk = UpperTriangular(T[1:iter+1, 1:iter+1])
         rhs = β * T[1:iter+1, 1]
         TH = Tk * H[1:iter+1, 1:iter]
-        y = TH \ rhs
+        y = _projected_solve(TH, rhs)
         res[iter] = norm(rhs - TH * y)
         _toc!(timings, :lssolve, t)
 
@@ -149,6 +177,12 @@ function flsmr(A::AbstractMatrix, b::AbstractVector; maxiter=1000, tol=1e-6, xtr
             println("Iteration $iter: normal equations residual = $(res[iter])")
         end
 
+        if wbreak || pbreak
+            history.data[:breakdown] = wbreak ? :w : :p
+            history.isconverged = res[iter] <= max(tol, 8eps(F)) * β * T[1, 1]
+            break
+        end
+
         if res[iter] < tol * β * T[1, 1]
             if verbose
                 println("Converged at iteration $iter with residual $(res[iter])")
@@ -163,6 +197,7 @@ function flsmr(A::AbstractMatrix, b::AbstractVector; maxiter=1000, tol=1e-6, xtr
     _toc!(timings, :xk, t)
 
     if log
+        history.iters = length(y)
         history.data[:sresnorm] = res[1 : length(y)]
         history.data[:resnorm] = trueres[1 : length(y)]
         history.data[:sols] = sols[:, 1 : length(y)]

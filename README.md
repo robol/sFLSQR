@@ -4,7 +4,16 @@ Numerical experiments for sketched flexible LSQR and LSMR applied to least-squar
 problems arising in inverse imaging. These experiments are from the revised manuscript.
 
 ## Reproducing all experiments
-The experiments rely on Julia 1.11.7. To execute **all** `Paper-NN-*.ipynb` notebooks, 
+The experiments rely on Julia 1.11.7. In your working checkout, first add the notebook
+and CT dependencies that are not in the current root environment:
+
+```sh
+julia --project=. -e 'using Pkg; Pkg.add(["IJulia", "PyCall", "BenchmarkTools", "ProfileCanvas", "PlutoUI", "Revise"])'
+julia --project=. -e 'using IJulia; IJulia.installkernel("sFLSQR", "--project=@.")'
+```
+
+This updates `Project.toml` and `Manifest.toml` in that checkout. Select the `sFLSQR`
+kernel in the notebooks. To execute **all** `Paper-NN-*.ipynb` notebooks,
 and save their outputs in place, run:
 ```sh
 ./run-all-tests.sh
@@ -12,7 +21,7 @@ and save their outputs in place, run:
 
 This requires Jupyter/nbconvert and the dependencies of every notebook, including CUDA
 and ASTRA for the CT experiments. Before starting Jupyter kernels, the script installs
-the pinned root dependencies with `Pkg.instantiate()` and loads IJulia directly:
+the root dependencies with `Pkg.instantiate()` and loads IJulia directly after the setup above:
 kernel initialization runs before any notebook setup cell. The IJulia check defaults
 to one precompilation task, runs outside Jupyter's startup handshake, and exposes Julia
 errors before nbconvert starts. The kernel startup allowance is 600 seconds, separate
@@ -21,6 +30,40 @@ invoked elsewhere, allows experiments to complete without a cell timeout, and st
 on the first execution error. 
 
 Generated tables go to `data/` and figures to `images/`. 
+
+`Paper-07-Deblurring-TV.ipynb` regenerates `rev_05_tv_times_{fft,direct}.dat`,
+`rev_05_tv_cumtime_{fft,direct}.dat`, `timings.png`, and the conditioning table
+`rev_05_cond_P.dat`. The latter retains its P-column names and adds Z/W columns;
+its W diagnostics use the first k columns, i.e. W_k. Copy the regenerated table
+to the manuscript checkout to rebuild Figure 11. Timing results depend on the machine.
+
+## Precision, debug residuals, and breakdowns
+
+Solver work arrays and generated sketches follow the floating-point type of the input
+operator and right-hand side. With Float32 inputs, the flexible bases, projected problems,
+and sketches use Float32. Low-rank randomized truncation uses the input vector's type;
+`gradient_operators(m, n, Float32)` supplies Float32 TV operators.
+
+LSQR keeps its recurrence estimate in `history.data[:resnorm]`. To explicitly evaluate
+the data residual and optionally store iterates for debugging or accuracy plots, use:
+
+```julia
+x, history = lsqr_xex(A, b; maxiter = 25, log = true,
+                      debug_residual = true, store_solutions = true)
+residuals = history.data[:true_resnorm]
+x12 = history.data[:sols][:, 12]
+```
+
+Both options default to false and require `log = true`. They are rejected when `timings`
+is supplied, and the CT benchmark calls leave them disabled. Explicit residuals require
+one additional forward product per iteration. The CT accuracy cells opt into these
+diagnostics; reconstructions are extracted from the same run as their curves.
+
+The flexible solvers handle a zero right-hand side, a zero initial normal residual,
+zero flexibility outputs, and vanishing new basis directions. They finish the valid
+projected solve at a happy breakdown and return only completed iterations. The optional
+history key `:breakdown` records the reason. `tol = 0` disables tolerance-based stopping,
+but cannot force iterations past a breakdown.
 
 ## Convergence tests and discrepancy principle
 
@@ -78,7 +121,7 @@ julia --project=. test/runtests.jl
 Install the Julia Jupyter kernel:
 
 ```sh
-julia -e 'import Pkg; Pkg.add("IJulia")'
+julia --project=. -e 'using IJulia; IJulia.installkernel("sFLSQR", "--project=@.")'
 ```
 
 Start Jupyter at the repository root and open a notebook with a fresh Julia kernel.

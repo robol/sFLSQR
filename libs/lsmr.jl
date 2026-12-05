@@ -69,7 +69,9 @@ function lsmr_xex!(x, A, b;
     log::Bool=false, kwargs...
     )
     history = ConvergenceHistory(partial=!log)
-    IterativeSolvers.reserve!(history,[:anorm,:rnorm,:cnorm,:resnorm,:err],maxiter)
+    for key in (:anorm, :rnorm, :cnorm, :resnorm, :err)
+        IterativeSolvers.reserve!(real(Adivtype(A, b)), history, key, maxiter)
+    end
 
     T = Adivtype(A, b)
     m, n = size(A, 1), size(A, 2)
@@ -104,6 +106,7 @@ function lsmr_method!(log::ConvergenceHistory, x, A, b, v, h, hbar;
 
     T = Adivtype(A, b)
     Tr = real(T)
+    atol, btol, conlim, λ = Tr(atol), Tr(btol), Tr(conlim), Tr(λ)
     normrs = Tr[]
     normArs = Tr[]
     conlim > 0 ? ctol = convert(Tr, inv(conlim)) : ctol = zero(Tr)
@@ -116,12 +119,20 @@ function lsmr_method!(log::ConvergenceHistory, x, A, b, v, h, hbar;
     b .-= tmp_u
     u = b
     β = norm(u)
+    if iszero(β)
+        IterativeSolvers.setconv(log, true)
+        return x
+    end
     u .*= inv(β)
     adjointA = adjoint(A)
     t = _tic()
     mul!(v, adjointA, u)
     _toc!(timings, :rmatvec, t)
     α = norm(v)
+    if iszero(α)
+        IterativeSolvers.setconv(log, true)
+        return x
+    end
     v .*= inv(α)
 
     log[:atol] = atol
@@ -152,7 +163,7 @@ function lsmr_method!(log::ConvergenceHistory, x, A, b, v, h, hbar;
     normA, condA, normx = -one(Tr), -one(Tr), -one(Tr)
     normA2 = abs2(α)
     maxrbar = zero(Tr)
-    minrbar = 1e100
+    minrbar = floatmax(Tr)
 
     # Items for use in stopping rules.
     normb = β
@@ -181,17 +192,22 @@ function lsmr_method!(log::ConvergenceHistory, x, A, b, v, h, hbar;
                 _toc!(timings, :rmatvec, t)
                 v .= tmp_v .+ v .* -β
                 α = norm(v)
-                v .*= inv(α)
+                if α > zero(Tr)
+                    v .*= inv(α)
+                else
+                    fill!(v, zero(Tr))
+                end
             end
 
             # Construct rotation Qhat_{k,2k+1}.
             αhat = hypot(αbar, λ)
-            chat = αbar / αhat
-            shat = λ / αhat
+            chat = iszero(αhat) ? one(Tr) : αbar / αhat
+            shat = iszero(αhat) ? zero(Tr) : λ / αhat
 
             # Use a plane rotation (Q_i) to turn B_i to R_i.
             ρold = ρ
             ρ = hypot(αhat, β)
+            iszero(ρ) && break
             c = αhat / ρ
             s = β / ρ
             θnew = s * α
@@ -203,6 +219,7 @@ function lsmr_method!(log::ConvergenceHistory, x, A, b, v, h, hbar;
             θbar = sbar * ρ
             ρtemp = cbar * ρ
             ρbar = hypot(cbar * ρ, θnew)
+            iszero(ρbar) && break
             cbar = cbar * ρ / ρbar
             sbar = θnew / ρbar
             ζ = cbar * ζbar
@@ -271,10 +288,10 @@ function lsmr_method!(log::ConvergenceHistory, x, A, b, v, h, hbar;
             push!(log, :cnorm, test3)
             push!(log, :anorm, test2)
             push!(log, :rnorm, test1)
+            push!(log, :resnorm, normr)
             if length(xex) > 0
                 err = norm(x - xex)
                 push!(log, :err, err)
-                push!(log, :resnorm, normr)
             end
             verbose && @printf("%3d\t%1.2e\t%1.2e\t%1.2e\n",iter,test2,test3,test1)
 

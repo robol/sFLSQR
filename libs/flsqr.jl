@@ -39,31 +39,39 @@ using LinearAlgebra
 function flsqr(A::AbstractMatrix, b::AbstractVector; maxiter=1000, tol=1e-6, xtrunc = x -> x,
                xtrunc_update = nothing, timings = nothing,
                verbose = false, log = false, xex = nothing)
+    F = _worktype(A, b)
+    tol = F(tol)
+    maxiter >= 0 || throw(ArgumentError("maxiter must be nonnegative"))
+    length(b) == size(A, 1) || throw(DimensionMismatch("incompatible right-hand side"))
+    if iszero(norm(b)) || maxiter == 0
+        return _empty_flexible_result(A, b, log, xex; reason = iszero(norm(b)) ? :zero_rhs : :maxiter)
+    end
     t_start = _tic()
     m = length(b)
 
     # Step 1: Initialize variables
-    W = zeros(m, maxiter+1)
-    res = zeros(maxiter)
-    trueres = zeros(maxiter)
-    err = zeros(maxiter)
+    W = zeros(F, m, maxiter+1)
+    res = zeros(F, maxiter)
+    trueres = zeros(F, maxiter)
+    err = zeros(F, maxiter)
     W[:, 1] = b / norm(b)
-    y = Float64[]
+    y = F[]
 
     adjointA = A'
 
     # We perform the first step immediately to find out n
     t = _tic()
-    z = convert(Vector{Float64}, adjointA * W[:, 1])
+    z = convert(Vector{F}, adjointA * W[:, 1])
     _toc!(timings, :rmatvec, t)
     n = length(z)
+    iszero(norm(z)) && return _empty_flexible_result(A, b, log, xex; reason = :stationary)
 
-    Z = zeros(n, maxiter)
-    P = zeros(n, maxiter)
-    H = zeros(maxiter + 1, maxiter)
+    Z = zeros(F, n, maxiter)
+    P = zeros(F, n, maxiter)
+    H = zeros(F, maxiter + 1, maxiter)
 
     if log
-        sols = zeros(n, maxiter)
+        sols = zeros(F, n, maxiter)
     end
 
     history = ConvergenceHistory()
@@ -76,7 +84,7 @@ function flsqr(A::AbstractMatrix, b::AbstractVector; maxiter=1000, tol=1e-6, xtr
         # in the initialization phase.
         if iter > 1
             t = _tic()
-            z = convert(Vector{Float64}, adjointA * W[:, iter])
+            z = convert(Vector{F}, adjointA * W[:, iter])
             _toc!(timings, :rmatvec, t)
         end
 
@@ -84,18 +92,31 @@ function flsqr(A::AbstractMatrix, b::AbstractVector; maxiter=1000, tol=1e-6, xtr
 
         # Step 2b: Make it orthogonal against all the previous vectors p_j, and normalize it
         t = _tic()
+        pscale = zero(F)
         for j in 1 : iter - 1
             pj = view(P, :, j)
             s = dot(pj, z)
+            pscale += abs(s)
             axpy!(-s, pj, z)
         end
-        z ./= norm(z)
+        pnorm = norm(z)
+        if _breakdown(pnorm, pscale)
+            history.data[:breakdown] = :p
+            _toc!(timings, :orth, t)
+            break
+        end
+        z ./= pnorm
         P[:, iter] = z
         _toc!(timings, :orth, t)
 
         # Step 2c: Apply τ to p_k (and normalize, to avoid overflows / underflows)
         t = _tic()
-        z = xtrunc(z)
+        z = Vector{F}(xtrunc(z))
+        if iszero(norm(z))
+            history.data[:breakdown] = :zero_direction
+            _toc!(timings, :tau, t)
+            break
+        end
         z = z / norm(z)
         _toc!(timings, :tau, t)
 
@@ -104,30 +125,40 @@ function flsqr(A::AbstractMatrix, b::AbstractVector; maxiter=1000, tol=1e-6, xtr
 
         # Step 2e: Apply A to the last vector in Z
         t = _tic()
-        w = convert(Vector{Float64}, A * z)
+        w = convert(Vector{F}, A * z)
         _toc!(timings, :matvec, t)
 
         if log; history.mvps += 1; end
 
+        wscale = zero(F)
+
         # Step 2g: Orthogonalize against all the previous vectors w_j
+        wscale = zero(F)
         t = _tic()
         for j in 1 : iter
             wj = view(W, :, j)
             H[j,iter] = dot(wj, w)
+            wscale += abs(H[j,iter])
             axpy!(-H[j,iter], wj, w)
         end
 
         # Step 2h: Normalize w and update the basis W
         H[iter+1, iter] = norm(w)
-        w ./= H[iter+1, iter]
+        wbreak = _breakdown(H[iter+1, iter], wscale)
+        if wbreak
+            H[iter+1, iter] = zero(F)
+            fill!(w, zero(F))
+        else
+            w ./= H[iter+1, iter]
+        end
         W[:, iter + 1] = w
         _toc!(timings, :orth, t)
 
         # Step 2l: Solve the projected least squares problem at this iteration
         t = _tic()
-        sb = zeros(iter+1); sb[1] = norm(b)
+        sb = zeros(F, iter+1); sb[1] = norm(b)
         Hk = H[1 : (iter + 1), 1:iter]
-        y = Hk \ sb;
+        y = _projected_solve(Hk, sb);
         res[iter] = norm(sb - Hk * y) # / norm(sb)
         _toc!(timings, :lssolve, t)
 
@@ -161,6 +192,12 @@ function flsqr(A::AbstractMatrix, b::AbstractVector; maxiter=1000, tol=1e-6, xtr
             println("Iteration $iter: residual = $(res[iter])")
         end
 
+        if wbreak
+            history.data[:breakdown] = :w
+            history.isconverged = res[iter] <= max(tol, 8eps(F)) * norm(sb)
+            break
+        end
+
         if res[iter] < tol * norm(sb)
             if verbose
                 println("Converged at iteration $iter with residual $(res[iter])")
@@ -178,6 +215,7 @@ function flsqr(A::AbstractMatrix, b::AbstractVector; maxiter=1000, tol=1e-6, xtr
     _toc!(timings, :xk, t)
 
     if log
+        history.iters = length(y)
         history.data[:sresnorm] = res[1 : length(y)]
         history.data[:resnorm] = trueres[1 : length(y)]
         history.data[:sols] = sols[:, 1 : length(y)]

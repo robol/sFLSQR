@@ -68,6 +68,10 @@ especially if A is ill-conditioned.
 - `verbose::Bool = false`: print method information.
 - `log::Bool = false`: output an extra element of type `ConvergenceHistory`
   containing extra information of the method execution.
+- `debug_residual::Bool = false`: with `log = true`, explicitly compute the data
+  residual at each iteration and store it as `:true_resnorm`. Disabled in benchmarks.
+- `store_solutions::Bool = false`: with `log = true`, retain iterates as columns of
+  `:sols`. Both diagnostic options are rejected when `timings` is supplied.
 - `xex::Vector = []`: exact solution, to check the error at each iteration.
 
 # Return values
@@ -99,9 +103,15 @@ function lsqr_xex!(x, A, b;
     T = Adivtype(A, b)
     z = zero(T)
     history = ConvergenceHistory(partial=!log)
-    IterativeSolvers.reserve!(history,[:resnorm,:anorm,:rnorm,:cnorm,:err],maxiter)
+    for key in (:resnorm, :anorm, :rnorm, :cnorm, :err)
+        IterativeSolvers.reserve!(real(T), history, key, maxiter)
+    end
     lsqr_method!(history, x, A, b; maxiter=maxiter, kwargs...)
-    log && IterativeSolvers.shrink!(history)
+    if log
+        sols = pop!(history.data, :sols, nothing)
+        IterativeSolvers.shrink!(history)
+        sols !== nothing && (history.data[:sols] = sols[:, 1:history.iters])
+    end
     log ? (x, history) : x
 end
 
@@ -120,12 +130,17 @@ function lsqr_method!(log::ConvergenceHistory, x, A, b;
     damp=0, atol=sqrt(eps(real(Adivtype(A,b)))), btol=sqrt(eps(real(Adivtype(A,b)))),
     conlim=real(one(Adivtype(A,b)))/sqrt(eps(real(Adivtype(A,b)))),
     maxiter::Int=maximum(size(A)), verbose::Bool=false, xex::Vector=[],
-    timings=nothing
+    timings=nothing, debug_residual=false, store_solutions=false
     )
+    timings_start = _tic()
     verbose && @printf("=== lsqr ===\n%4s\t%7s\t\t%7s\t\t%7s\t\t%7s\n","iter","resnorm","anorm","cnorm","rnorm")
     # Sanity-checking
     m = size(A,1)
     n = size(A,2)
+    (debug_residual || store_solutions) && log isa IterativeSolvers.PartialHistory && throw(ArgumentError("debug diagnostics require log=true"))
+    timings !== nothing && (debug_residual || store_solutions) && throw(ArgumentError("debug diagnostics must be disabled in timing runs"))
+    debug_residual && (log.data[:true_resnorm] = real(Adivtype(A, b))[])
+    store_solutions && (log.data[:sols] = zeros(Adivtype(A, b), n, maxiter))
     length(x) == n || error("x should be of length ", n)
     length(b) == m || error("b should be of length ", m)
     
@@ -137,6 +152,7 @@ function lsqr_method!(log::ConvergenceHistory, x, A, b;
     # Initialize
     T = Adivtype(A, b)
     Tr = real(T)
+    damp, atol, btol, conlim = Tr(damp), Tr(atol), Tr(btol), Tr(conlim)
     itn = istop = 0
     ctol = conlim > 0 ? convert(Tr, 1/conlim) : zero(Tr)
     Anorm = Acond = ddnorm = res2 = xnorm = xxnorm = z = sn2 = zero(Tr)
@@ -174,7 +190,8 @@ function lsqr_method!(log::ConvergenceHistory, x, A, b;
 
     Arnorm = alpha*beta
     if Arnorm == 0
-        return
+        IterativeSolvers.setconv(log, true)
+        return x
     end
 
     rhobar = alpha
@@ -278,11 +295,17 @@ function lsqr_method!(log::ConvergenceHistory, x, A, b;
         r1norm  =   sqrt(abs(r1sq));   if r1sq < 0 r1norm = - r1norm; end
         r2norm  =   rnorm
         push!(log, :resnorm, r1norm)
+        # Debug only: explicitly evaluate the residual of the current solution.
+        # No additional operator product or solution history is assembled by default.
+        debug_residual && push!(log.data[:true_resnorm], norm(b - A * x))
+        store_solutions && (log.data[:sols][:, itn] = x)
 
         if length(xex) > 0
             err = norm(x - xex)
             push!(log, :err, err)
         end
+
+        _push_cumtime!(timings, timings_start)
 
         # Now use these norms to estimate certain other quantities,
         # some of which will be small near a solution.
@@ -313,6 +336,7 @@ function lsqr_method!(log::ConvergenceHistory, x, A, b;
 
         IterativeSolvers.setconv(log, istop > 0)
     end
+    store_solutions && (log.data[:sols] = log.data[:sols][:, 1:itn])
     verbose && @printf("\n")
     x
 end
