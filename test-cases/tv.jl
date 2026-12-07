@@ -32,12 +32,12 @@ Forward-difference discrete gradient of an m × n image (Neumann boundary condit
 acting on the column-major vectorization vec(X). Dv differentiates along the first index
 (rows), Dh along the second index (columns).
 """
-function gradient_operators(m, n)
+function gradient_operators(m, n, ::Type{F} = Float64) where F
     # 1D forward differences, with a zero last row (Neumann boundary conditions)
-    D1(k) = spdiagm(0 => [-ones(k - 1); 0.0], 1 => ones(k - 1))
+    D1(k) = spdiagm(0 => [-ones(F, k - 1); zero(F)], 1 => ones(F, k - 1))
 
-    Dv = kron(sparse(1.0I, n, n), D1(m))  # vec(D1(m) * X)
-    Dh = kron(D1(n), sparse(1.0I, m, m))  # vec(X * D1(n)')
+    Dv = kron(sparse(one(F)I, n, n), D1(m))  # vec(D1(m) * X)
+    Dh = kron(D1(n), sparse(one(F)I, m, m))  # vec(X * D1(n)')
     return Dv, Dh
 end
 
@@ -47,6 +47,7 @@ end
 IRLS weights for the isotropic TV functional, normalized in (0, 1].
 """
 function tv_weights(x, Dv, Dh, β)
+    β = eltype(x)(β)
     return β ./ sqrt.((Dv * x).^2 .+ (Dh * x).^2 .+ β^2)
 end
 
@@ -57,32 +58,32 @@ Matrix-free representation of M = I + γ (Dv' Ω Dv + Dh' Ω Dh), Ω = diag(ω),
 the weights does not require assembling a new sparse matrix. DvT and DhT are the (precomputed)
 transposes of Dv and Dh, stored as sparse matrices.
 """
-struct TVDiffusionOperator
-    Dv::SparseMatrixCSC{Float64, Int}
-    Dh::SparseMatrixCSC{Float64, Int}
-    DvT::SparseMatrixCSC{Float64, Int}
-    DhT::SparseMatrixCSC{Float64, Int}
-    ω::Vector{Float64}
-    γ::Float64
-    tmp::Vector{Float64}
+struct TVDiffusionOperator{F}
+    Dv::SparseMatrixCSC{F, Int}
+    Dh::SparseMatrixCSC{F, Int}
+    DvT::SparseMatrixCSC{F, Int}
+    DhT::SparseMatrixCSC{F, Int}
+    ω::Vector{F}
+    γ::F
+    tmp::Vector{F}
 end
 
-TVDiffusionOperator(Dv, Dh, DvT, DhT, ω, γ) = TVDiffusionOperator(Dv, Dh, DvT, DhT, ω, Float64(γ), zeros(size(Dv, 1)))
+TVDiffusionOperator(Dv, Dh, DvT, DhT, ω, γ) = TVDiffusionOperator(Dv, Dh, DvT, DhT, eltype(Dv).(ω), eltype(Dv)(γ), zeros(eltype(Dv), size(Dv, 1)))
 
 Base.size(M::TVDiffusionOperator) = (size(M.Dv, 2), size(M.Dv, 2))
 Base.size(M::TVDiffusionOperator, d::Integer) = d <= 2 ? size(M.Dv, 2) : 1
-Base.eltype(::TVDiffusionOperator) = Float64
+Base.eltype(::TVDiffusionOperator{F}) where F = F
 
 function LinearAlgebra.mul!(y::AbstractVector, M::TVDiffusionOperator, x::AbstractVector)
     mul!(M.tmp, M.Dv, x); M.tmp .*= M.ω
     mul!(y, M.DvT, M.tmp)
     mul!(M.tmp, M.Dh, x); M.tmp .*= M.ω
-    mul!(y, M.DhT, M.tmp, 1.0, 1.0)
+    mul!(y, M.DhT, M.tmp, one(eltype(M)), one(eltype(M)))
     @. y = x + M.γ * y
     return y
 end
 
-Base.:*(M::TVDiffusionOperator, x::AbstractVector) = mul!(similar(x, Float64), M, x)
+Base.:*(M::TVDiffusionOperator, x::AbstractVector) = mul!(similar(x, eltype(M)), M, x)
 
 """
     tv_precond(Dv, Dh, ω, γ; cgiter = 30, DvT = sparse(Dv'), DhT = sparse(Dh'))
@@ -95,7 +96,7 @@ function tv_precond(Dv, Dh, ω, γ; cgiter = 30, DvT = sparse(Dv'), DhT = sparse
 
     return p -> begin
         z = cg(M, p; maxiter = cgiter)
-        z / norm(z)
+        iszero(norm(z)) ? z : z / norm(z)
     end
 end
 
@@ -110,7 +111,7 @@ the other iterations update returns nothing, and the solver keeps the current op
 function tv_flexible_precond(Dv, Dh; β = 1e-2, γ = 400.0, cgiter = 30, every = 1)
     N = size(Dv, 2)
     DvT = sparse(Dv'); DhT = sparse(Dh')
-    τ0 = tv_precond(Dv, Dh, ones(N), γ; cgiter = cgiter, DvT = DvT, DhT = DhT)
+    τ0 = tv_precond(Dv, Dh, ones(eltype(Dv), N), γ; cgiter = cgiter, DvT = DvT, DhT = DhT)
 
     update = (x, iter) -> begin
         if iter % every == 0

@@ -116,7 +116,7 @@ function low_rank_trunc_rmz(v, m, n, k)
     p = 10
 
     X = reshape(v, (m, n))
-    Ω = randn(n, k + p)
+    Ω = randn(float(eltype(v)), n, k + p)
 
     F = qr(X * Ω)
     W = F.Q[:, 1:(k+p)]' * X
